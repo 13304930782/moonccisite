@@ -11,6 +11,7 @@ import '../../styles/rss.css';
 export default function RssPage() {
   const { t } = useI18n();
   const {contentLocale}=useLocale();
+  const feedPath = contentLocale === 'en' ? '/api/feed.xml?locale=en' : '/api/feed.xml';
   const [feedUrl, setFeedUrl] = useState(''),
     [error, setError] = useState('');
   const [loading, setLoading] = useState(true),
@@ -26,7 +27,7 @@ export default function RssPage() {
     setError('');
     setFeedUrl('');
     // Use the feed's SITE_URL-generated canonical address; browser requests stay relative.
-    fetch('/api/feed.xml'+(contentLocale==='en'?'?locale=en':''), {
+    fetch(feedPath, {
       signal: controller.signal,
       credentials: 'same-origin',
     })
@@ -62,7 +63,7 @@ export default function RssPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [version,contentLocale]);
+  }, [version, feedPath]);
   async function copyAddress() {
     try {
       await navigator.clipboard.writeText(feedUrl);
@@ -133,7 +134,7 @@ export default function RssPage() {
         <div className="inline-actions">
           <Link className="text-link" to="/updates">
              {t("m_df3a977ec0")} </Link>
-          <a className="text-link" href="/api/feed.xml">
+          <a className="text-link" href={feedPath}>
              {t("m_712fc80fea")} </a>
         </div>
       </section>

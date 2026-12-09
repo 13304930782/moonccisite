@@ -914,7 +914,7 @@ export default function WeatherCompanion() {
             className="weather-companion-ball"
             tabIndex={edgeMode && !edgeVisible && !open ? -1 : 0}
             aria-hidden={edgeMode && !edgeVisible && !open ? true : undefined}
-            aria-label={t("m_c5acedf412", {v0: moodName})}
+            aria-label={t("m_c5acedf412", {v0: t(moodName)})}
             aria-expanded={open}
             aria-controls="weather-companion-details"
             onKeyDown={(event) => {
@@ -986,7 +986,7 @@ export default function WeatherCompanion() {
               aria-hidden="true"
             />
             <span className="weather-companion-label">
-              {ballLabel}
+              {t(ballLabel)}
             </span>
             {pathname === '/' && <FestivalSlot name="hat" />}
           </button>

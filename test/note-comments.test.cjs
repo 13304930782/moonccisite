@@ -4,7 +4,7 @@ const React=require('react'),{act,create}=require('react-test-renderer');
 function load(source, state){
  const module={exports:{}};
  const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- const mock=name=>name.endsWith('/LocaleLink')?{Link:'a'}:i18nFixture(name)?i18nFixture(name):name==='react'?React:name==='react/jsx-runtime'?require(name):name==='lucide-react'?Object.fromEntries(['Heart','MessageCircle','Reply','Send','Trash2','X'].map(x=>[x,'svg'])):name==='react-router-dom'?{Link:'a',useLocation:()=>({pathname:'/updates/4'})}:name.endsWith('/api')?{api:state.api}:name.endsWith('/AuthContext')?{useAuth:()=>({user:state.user})}:name.endsWith('/commentTime')?{formatCommentTime:x=>x}:name.endsWith('/feedback')?{notify:{success(){},error(){}}}:name.endsWith('/confirmAction')?{confirmAction:async()=>true}:{EmptyState:({children})=>React.createElement('div',null,children)};
+ const mock=name=>name.endsWith('/LocaleLink')?{Link:'a'}:name.endsWith('/LocaleContext')?{useLocale:()=>({contentLocale:state.locale||'zh-CN'})}:i18nFixture(name)?i18nFixture(name):name==='react'?React:name==='react/jsx-runtime'?require(name):name==='lucide-react'?Object.fromEntries(['Heart','MessageCircle','Reply','Send','Trash2','X'].map(x=>[x,'svg'])):name==='react-router-dom'?{Link:'a',useLocation:()=>({pathname:state.pathname||'/updates/4'})}:name.endsWith('/api')?{api:state.api}:name.endsWith('/AuthContext')?{useAuth:()=>({user:state.user})}:name.endsWith('/commentTime')?{formatCommentTime:x=>x}:name.endsWith('/feedback')?{notify:{success(){},error(){}}}:name.endsWith('/confirmAction')?{confirmAction:async()=>true}:{EmptyState:({children})=>React.createElement('div',null,children)};
  new Function('exports','require',code)(module.exports,mock);return module.exports.CommentSection;
 }
 const source=fs.readFileSync('src/app/components/CommentSection.tsx','utf8');
@@ -19,6 +19,18 @@ test('note regions omit the China prefix only when a region is present; other va
  }
 });
 async function mount(state,props={}){let root;await act(async()=>{root=create(React.createElement(load(source,state),{updateId:4,...props}));});return root;}
+test('English discussion login links preserve language and the comment anchor',async()=>{
+ const scenarios=[
+  ['/updates/4',{variant:'note'},'/en/updates/4#comments-update-4'],
+  ['/article/fixture',{updateId:undefined,postId:5,compact:true},'/en/article/fixture#comments-post-5'],
+ ];
+ for(const [pathname,props,destination] of scenarios){
+  const root=await mount({user:null,locale:'en',pathname,api:async()=>[]},props);
+  const link=root.root.findByProps({className:'comment-submit'});
+  assert.equal(new URL(link.props.to,'http://localhost').searchParams.get('redirect'),destination);
+  await act(async()=>root.unmount());
+ }
+});
 test('note composer preserves review policy, disables empty input and retains failed input',async()=>{
  const state={user:{id:3,username:'读者',role:'user'},api:async(_,options)=>{if(options)throw Error('离线');return [];}};
  const root=await mount(state,{variant:'note'});

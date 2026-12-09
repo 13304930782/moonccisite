@@ -89,6 +89,7 @@ import { SiteMeta } from './components/SiteMeta';
 import { SitePage, ContentSkeleton } from './components/ContentUI';
 import { ThemeProvider } from './context/ThemeContext';
 import {splitLocalePath, publicLanguagePath} from './lib/locale';
+import { authLink } from './lib/loginDestination';
 
 const ElectricityPage = lazy(() => loadPage('/electricity'));
 const AdminElectricityPage = lazy(() => import('./pages/AdminElectricityPage'));
@@ -133,7 +134,7 @@ function Guard({
     );
   }
 
-  if (!user) return <Navigate to={`/login?redirect=${encodeURIComponent(location.pathname + location.search)}`} replace />;
+  if (!user) return <Navigate to={authLink('/login', location.pathname + location.search + location.hash)} replace />;
   const denied=ownerOnly&&!isOwnerRole(user.role)?t("m_b2118962f8"):adminOnly&&!isAdminRole(user.role)?t("m_b4b0d7a1a2"):writerOnly&&!isWriterRole(user.role)?t("m_228ee08c45"):'';
   if(denied)return <main className="site-container page-content"><section className="quiet-state" role="status"><h1>{t("m_0bd99a0ad9")}</h1><p>{t("m_79ce9159de")}{denied}{t("m_416691014d")}</p><div className="inline-actions"><Link className="quiet-button" to="/account/submissions">{t("m_113fb4bd2b")}</Link><Link className="text-link" to="/account/settings">{t("m_5043d1733d")}</Link>{isWriterRole(user.role)&&<Link className="text-link" to="/admin">{t("m_280dc8a5a1")}</Link>}<Link className="text-link" to="/">{t("m_26c8fe2777")}</Link></div></section></main>;
 

@@ -8,7 +8,9 @@ import { useLocation } from 'react-router-dom';
 import {Link} from './LocaleLink';
 import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
+import { useLocale } from '../context/LocaleContext';
 import { formatCommentTime } from '../lib/commentTime';
+import { localizedPath } from '../lib/locale';
 
 type Comment = {
   replies?: Comment[];
@@ -95,7 +97,10 @@ function CommentThread({ postId, updateId, compact = false, variant, onCountChan
   const [likeMotion, setLikeMotion] = useState<{ id: number; version: number } | null>(null);
   const targetId = updateId || postId;
   const location = useLocation();
+  const { contentLocale } = useLocale();
   const threadId = `comments-${updateId ? 'update' : 'post'}-${targetId}`;
+  const discussionPath = localizedPath(updateId ? '/updates/' + updateId : location.pathname, contentLocale);
+  const loginPath = '/login?redirect=' + encodeURIComponent(discussionPath + '#' + threadId);
   const [expanded, setExpanded] = useState(false);
   const [openReplies, setOpenReplies] = useState<Set<number>>(new Set());
   const [openText, setOpenText] = useState<Set<number>>(new Set());
@@ -435,7 +440,7 @@ function CommentThread({ postId, updateId, compact = false, variant, onCountChan
       <textarea ref={composeRef} aria-label={t("m_6c66f6a5d8")} value={content} onChange={event => setContent(event.target.value)} rows={1} placeholder={t("m_72a70e767e")} />
       <button type="submit" aria-label={loading ? t("m_5cef84396e") : t("m_0bfca7bdd2")} disabled={loading || !content.trim()}><Send aria-hidden="true" size={20} /></button>
     </form><p className="note-comment-posting-rule">{t("m_09680c3fbe")} {user.username}（{t(getRoleName(user.role))}{t("m_cb1d46eab4")} {['owner', 'admin', 'editor'].includes(user.role) ? t("m_12fa0a6d05") : t("m_7b3d07f659")}</p></> :
-      <div className="comment-login-prompt"><p>{t("m_65565f0e2d")}</p><Link className="comment-submit" to={'/login?redirect='+encodeURIComponent((updateId ? '/updates/'+updateId : location.pathname)+'#'+threadId)}>{t("m_1f8c80a8d7")}</Link></div>}
+      <div className="comment-login-prompt"><p>{t("m_65565f0e2d")}</p><Link className="comment-submit" to={loginPath}>{t("m_1f8c80a8d7")}</Link></div>}
   </section>;
 
   return (
@@ -476,7 +481,7 @@ function CommentThread({ postId, updateId, compact = false, variant, onCountChan
         )}
       </div>}
 
-      {compact && !user && <div className="comment-login-prompt"><div><strong>{t("m_9510f5da5b")}</strong><p>{comments.length ? t("m_65565f0e2d") : t("m_cfe2d0d132")}</p></div><Link className="comment-submit" to={'/login?redirect='+encodeURIComponent((updateId ? '/updates/'+updateId : location.pathname)+'#'+threadId)}>{t("m_1f8c80a8d7")}</Link></div>}
+      {compact && !user && <div className="comment-login-prompt"><div><strong>{t("m_9510f5da5b")}</strong><p>{comments.length ? t("m_65565f0e2d") : t("m_cfe2d0d132")}</p></div><Link className="comment-submit" to={loginPath}>{t("m_1f8c80a8d7")}</Link></div>}
 
       {message && (
         <div className="mt-5 rounded-[10px] bg-muted px-4 py-3 text-sm text-foreground">
