@@ -1,0 +1,15 @@
+--- moooncci.cn.conf
++++ moooncci.cn.conf
+@@ -14,5 +14,5 @@
+ location = / {
+  if ($arg_p = 171) { return 301 https://moooncci.cn/article/15; }
+- if ($arg_p = 136) { return 301 https://moooncci.cn/article/18; }
++ if ($arg_p = 136) { return 301 https://moooncci.cn/article/cities-skylines-ii; }
+  if ($arg_p = 108) { return 301 https://moooncci.cn/article/16; }
+  if ($arg_p = 67) { return 301 https://moooncci.cn/article/17; }
+@@ -55,4 +55,4 @@
+ location = /cities-skylines-ii/cities-skylines-ii-都市天际线2-进阶mod推荐/ {
+-    return 301 https://moooncci.cn/article/18$is_args$args;
++    return 301 https://moooncci.cn/article/cities-skylines-ii$is_args$args;
+ }
+ location = /develop/2024-11-13c语言-数组/ {

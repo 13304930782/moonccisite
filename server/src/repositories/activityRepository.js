@@ -43,7 +43,13 @@ async function activity(query = {}, period = null) {
     return {...item,content_locale:'zh-CN',available_locales:['zh-CN']};
   })) : items;
   return {
-    items: localized.map((i) => ({ ...i, path: i.type === 'post' && query.locale!=='en' ? articlePath(i) : i.path, excerpt: plain(i.excerpt), title: plain(i.title) })),
+    items: localized.map((i) => {
+      // GitHub release notes can contain HTML images. Remove them before plain() strips '>' and clips the excerpt.
+      const excerpt = i.type === 'release'
+        ? String(i.excerpt || '').replace(/<img(?=[\s/>])(?:[^"'<>]|"[^"]*"|'[^']*')*>/gi, ' ')
+        : i.excerpt;
+      return { ...i, path: i.type === 'post' && query.locale!=='en' ? articlePath(i) : i.path, excerpt: plain(excerpt), title: plain(i.title) };
+    }),
     total: Number(count.total),
     page,
     pageSize,
