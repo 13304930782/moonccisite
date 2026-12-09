@@ -29,7 +29,7 @@
 .auth-field-control.floating-field .auth-reveal { top: 1px; }
 .auth-floating-aside { justify-content: flex-end; margin: 0; }
 .auth-floating-aside:empty { display: none; }
-.subscribe-floating-field { flex: 1 1 auto; --floating-label-outer: var(--fill); --floating-label-inner: var(--card); }
+.subscribe-floating-field { flex: 1 1 11rem; --floating-label-outer: var(--fill); --floating-label-inner: var(--card); }
 .subscribe-inner .subscribe-form .subscribe-floating-field input { min-height: 46px; }
 .subscribe-form > button { align-self: stretch; }
 @media (prefers-reduced-motion: reduce) { .floating-field > input, .floating-field > .floating-field-label { transition: none; } }
