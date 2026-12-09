@@ -24,6 +24,10 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             server/package-lock.json
+      - name: Audit npm dependency locks
+        run: |
+          npm audit --package-lock-only --audit-level=moderate
+          npm audit --prefix server --package-lock-only --audit-level=moderate
       - run: npm ci
       - run: npm ci --prefix server
       - run: python3 scripts/prepare-ip-database.py
@@ -145,15 +149,6 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y nginx
           python3 ops/mail-setup/test_nginx.py
-      - name: Audit npm dependencies
-        if: env.FULL_CI == 'true'
-        run: |
-          npm audit --omit=dev --audit-level=moderate
-          npm audit --prefix server --audit-level=moderate
-          report="$RUNNER_TEMP/frontend-audit.json"
-          audit_status=0
-          npm audit --audit-level=moderate --json > "$report" || audit_status=$?
-          node scripts/check-frontend-audit.mjs "$report" "$audit_status"
   mysql-integration:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest

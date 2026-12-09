@@ -17,6 +17,9 @@ test('YouTube URLs and iframe code extract only a fixed video ID and bounded sta
  assert.equal(youtube.parseYoutubeEmbed(`https://youtu.be/${id}?start=9999999`).start,0);
  assert.equal(youtube.youtubeEmbedUrl(id,27),'https://www.youtube-nocookie.com/embed/'+id+'?playsinline=1&start=27');
 });
+test('YouTube embed rejects HTML without a body',()=>{
+ assert.equal(youtube.parseYoutubeEmbed('<frameset></frameset>'),null);
+});
 test('saved video safely round trips; arbitrary frames stay forbidden',()=>{
  const html='<div data-youtube-id="s-pZ2TzQb00" data-youtube-start="27"><a href="https://www.youtube.com/watch?v=s-pZ2TzQb00">视频</a></div>';
  const saved=sanitizer.sanitizeRichText(html);assert.equal(sanitizer.sanitizeRichText(saved),saved);

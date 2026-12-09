@@ -20,7 +20,7 @@ export function parseYoutubeEmbed(value: string): {id: string; start: number} | 
   let source = value.trim();
   if (source.startsWith('<')) {
     const fragment = DOMPurify.sanitize(source, {ALLOWED_TAGS: ['iframe'], ALLOWED_ATTR: ['src'], RETURN_DOM_FRAGMENT: true});
-    if (fragment.children.length !== 1 || fragment.firstElementChild?.tagName !== 'IFRAME' || fragment.textContent?.trim()) return null;
+    if (!fragment || fragment.children.length !== 1 || fragment.firstElementChild?.tagName !== 'IFRAME' || fragment.textContent?.trim()) return null;
     source = fragment.firstElementChild.getAttribute('src') || '';
   }
   const id = youtubeVideoId(source);
