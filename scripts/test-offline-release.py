@@ -134,13 +134,20 @@ class OfflineReleaseTests(unittest.TestCase):
         self.assertEqual((web / 'asset-manifest.json').read_bytes(), b'{"rev":2}')
         # A copier that reports success but corrupts a resource must trigger rollback.
         (web / 'index.html').write_bytes(b'rollback target')
+        (web / 'asset-manifest.json').write_bytes(b'previous manifest')
+        (web / 'assets/app.js').unlink()
         binaries = self.root / 'bin'
         binaries.mkdir()
-        (binaries / 'rsync').write_text('#!/bin/sh\nprintf corrupt > "$MOONCCI_WEB_ROOT/assets/app.js"\nexit 0\n')
+        (binaries / 'rsync').write_text(
+            '#!/bin/sh\nprintf corrupt > "$MOONCCI_WEB_ROOT/assets/app.js"\n'
+            'printf replaced > "$MOONCCI_WEB_ROOT/asset-manifest.json"\nexit 0\n'
+        )
         (binaries / 'rsync').chmod(0o755)
         env['PATH'] = str(binaries) + ':' + env['PATH']
         self.assertNotEqual(run().returncode, 0)
         self.assertEqual((web / 'index.html').read_bytes(), b'rollback target')
+        self.assertEqual((web / 'asset-manifest.json').read_bytes(), b'previous manifest')
+        self.assertFalse((web / 'assets/app.js').exists())
 
     @unittest.skipUnless(os.name != 'nt' and shutil.which('rsync'), 'Linux deployment test runs in CI')
     def test_scoped_backend_rollback_reports_recovery_failures(self):

@@ -9,6 +9,7 @@ mkdir -p "$backup_root"
 backup=$(mktemp -d "$backup_root/mooncci-offline.XXXXXX")
 switched=0
 presentation_changed=0
+frontend_changed=0
 log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*"; }
 finish() {
   rc=$?
@@ -22,6 +23,16 @@ finish() {
         log "展示资源恢复失败：$backup/presentation/$file"
       fi
     done
+  fi
+  if [ "$rc" -ne 0 ] && [ "$frontend_changed" = 1 ]; then
+    if ! cp -a -- "$backup/frontend/." "$web/"; then
+      log "前端资源恢复失败，备份保存在 $backup/frontend"
+    fi
+    while IFS= read -r -d '' file; do
+      if ! rm -f -- "$web/$file"; then
+        log "新增文件清理失败：$file"
+      fi
+    done < "$backup/new-frontend-files"
   fi
   if [ "$rc" -ne 0 ] && [ "$switched" = 1 ]; then
     log '恢复原页面入口……'
@@ -48,6 +59,22 @@ test -s "$web/index.html"
 revision=$(cat REVISION)
 [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
 cp -p "$web/index.html" "$backup/index.html"
+mkdir "$backup/frontend"
+: > "$backup/new-frontend-files"
+find dist -type f -print0 > "$backup/frontend-paths"
+while IFS= read -r -d '' source; do
+  file=${source#dist/}
+  [ "$file" != index.html ] || continue
+  target="$web/$file"
+  if [ -e "$target" ] || [ -L "$target" ]; then
+    [[ -f "$target" && ! -L "$target" ]]
+    saved="$backup/frontend/$file"
+    mkdir -p -- "${saved%/*}"
+    cp -p -- "$target" "$saved"
+  else
+    printf '%s\0' "$file" >> "$backup/new-frontend-files"
+  fi
+done < "$backup/frontend-paths"
 if [ -e presentation ] || [ -L presentation ]; then
   [[ -d presentation && ! -L presentation ]]
   [[ -d "$runtime" && ! -L "$runtime" ]]
@@ -64,7 +91,8 @@ if [ -e presentation ] || [ -L presentation ]; then
   done
 fi
 log '复制前端资源，保留旧哈希文件……'
-rsync -ac --exclude=index.html dist/ "$web/"
+frontend_changed=1
+rsync -ac --exclude=/index.html dist/ "$web/"
 if [ -d presentation ]; then
   presentation_changed=1
   for file in home.css styles.json; do

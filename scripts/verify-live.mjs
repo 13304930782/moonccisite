@@ -9,7 +9,7 @@ const hash = data => createHash('sha256').update(data).digest('hex');
 export async function verifyLive(origin, packageRoot, { timeout = 10000 } = {}) {
   const base = new URL(origin);
   if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.pathname !== '/' || base.search || base.hash) {
-    throw new Error('请提供站点根地址，例如 https://mooncci.site，不含账号、路径或参数');
+    throw new Error('请提供站点根地址，例如 https://moooncci.cn，不含账号、路径或参数');
   }
   const expected = await readFile(join(packageRoot, 'dist/index.html'));
   const manifest = JSON.parse(await readFile(join(packageRoot, 'dist/asset-manifest.json'), 'utf8'));
@@ -44,10 +44,16 @@ export async function verifyLive(origin, packageRoot, { timeout = 10000 } = {}) 
     }
   }
   function insist(condition, message) { if (!condition) throw new Error(message); }
-  await check('首页版本', '/', (response, body) => {
+  await check('静态入口版本', '/index.html', (response, body) => {
+    insist(response.status === 200, `HTTP ${response.status}`);
+    insist(/text\/html/i.test(response.headers.get('content-type') || ''), '静态入口不是 HTML');
+    insist(hash(body) === hash(expected), '静态入口与部署包不一致');
+  });
+  await check('首页引用当前入口', '/', (response, body) => {
     insist(response.status === 200, `HTTP ${response.status}`);
     insist(/text\/html/i.test(response.headers.get('content-type') || ''), '首页不是 HTML');
-    insist(hash(body) === hash(expected), '首页与部署包不一致：检查部署目录、CDN 缓存或 HTML 改写');
+    const scripts = Array.from(body.toString('utf8').matchAll(/<script\b[^>]*\ssrc\s*=\s*["']([^"']+)["']/gi), match => match[1]);
+    insist(scripts.includes(`/${entry.file}`), '首页未引用当前部署包的入口 JS');
   });
   for (const file of files) {
     const local = await readFile(join(packageRoot, 'dist', file));
@@ -79,7 +85,7 @@ export async function verifyLive(origin, packageRoot, { timeout = 10000 } = {}) 
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
-    if (!process.argv[2]) throw new Error('用法：node verify-live.mjs https://mooncci.site [部署包目录]');
+    if (!process.argv[2]) throw new Error('用法：node verify-live.mjs https://moooncci.cn [部署包目录]');
     const checks = await verifyLive(process.argv[2], process.argv[3] || dirname(fileURLToPath(import.meta.url)));
     for (const result of checks) console.log(`${result.ok ? 'PASS' : 'FAIL'} ${result.label}${result.message ? `：${result.message}` : ''}`);
     console.log('只读检查完成；未验证真实登录/退出、邮件投递或学校 API。失败不会自动回滚。');

@@ -32,7 +32,7 @@ pm2 startOrReload ecosystem.config.cjs --update-env
 
 随后发布整个 `dist`，保持 `index.html` 与带 hash 的资源一致。现有 `.env` 的 `JWT_SECRET` 必须至少 32 字符且不是示例值；不要覆盖真实密钥或电费加密密钥。HTTP 默认 `HOST=127.0.0.1`、`TRUST_PROXY=loopback`，与同机 Nginx 配套；其他拓扑请显式配置真实可信代理地址，避免设为无条件信任。
 
-HTTPS 站点保持 `COOKIE_SECURE=true`，`COOKIE_DOMAIN` 与正式域一致。`CORS_ORIGINS` 为允许域列表；如果另设 `CSRF_TRUSTED_ORIGINS`，也须包含实际前端源。前后端同域，通过 `/api` 代理。禁止为认证、后台、草稿和个性化评论开启 Nginx/CDN 缓存；保留后端 `Cache-Control` 和 `Set-Cookie`。编辑器净化适配器在构建时生效，不能继续使用旧 dist。
+正式域名是 `https://moooncci.cn`，HTTPS 保持 `COOKIE_SECURE=true`。同域部署可留空 `COOKIE_DOMAIN`，使用 host-only Cookie。`CORS_ORIGINS` 与 `CSRF_TRUSTED_ORIGINS` 应包含实际前端源。前后端同域，通过 `/api` 代理。认证、后台、草稿和个性化评论保留后端的 `Cache-Control` 和 `Set-Cookie`。编辑器净化适配器在构建时生效。当前 Nginx、证书续期、依赖更新及回滚记录见 [全站审计报告](docs/FULL_SITE_AUDIT.md)。
 
 上线验收：登录并刷新 25 次后仍可退出；退出后刷新及另一标签页均无登录状态；密码重置后旧会话不能访问；普通编辑不能删除共享媒体；草稿评论不能匿名读取。退出失败应显示明确错误，不能假装成功。检查 PM2 API 与 worker 日志，确认没有缺表/密钥配置错误。
 
