@@ -178,7 +178,7 @@ router.post('/google/bind', limiter, authRequired, async (req, res) => {
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
-    const currentUser = await getUserFromRequest(req);
+    const currentUser = await getUserFromRequest(req, connection);
     if (!currentUser || currentUser.id !== req.user.id || currentUser.status === 'disabled') throw new Error('session_expired');
     const currentConfig = await getConfig('google', connection, true);
     if (!ready(currentConfig) || currentConfig.version !== config.version) throw new Error('config_changed');
@@ -357,10 +357,10 @@ async function completeCallback(req, res) {
         const current=await helpers.profile(c,state.user_id,true);
         const liveConfig=await getConfig(provider,c,true);
         if(!ready(liveConfig)||liveConfig.version!==config.version)throw new Error('config_changed');
+        const session=await getUserFromRequest(req,c);
+        if(!session||session.id!==state.user_id)throw new Error('session_expired');
         const [bound]=provider==='google' ? await c.query('SELECT id FROM users WHERE id=? AND google_sub=?',[state.user_id,identity.subject]) : await c.query('SELECT user_id FROM oauth_identities WHERE user_id=? AND provider=? AND client_id=? AND subject=?',[state.user_id,provider,config.client_id,identity.subject]);
         if(!bound.length || current.status!=='active')throw new Error('identity_mismatch');
-        const session=await getUserFromRequest(req);
-        if(!session||session.id!==state.user_id)throw new Error('session_expired');
         user=await helpers.changeEmail(c,current,state.return_to.slice('/account/settings?email='.length));
         await c.commit();
       }catch(error){await c.rollback();throw error;}finally{c.release();}

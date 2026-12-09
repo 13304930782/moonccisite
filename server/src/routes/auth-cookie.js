@@ -5,7 +5,7 @@ const rateLimit = require('express-rate-limit');
 const db = require('../db');
 const { authRequired, getAuthTokenFromRequest, getUserFromRequest } = require('../middleware/auth');
 const { sendMail, getMailConfig } = require('../lib/mailer');
-const { renderBrandedEmail } = require('../lib/mailTemplate');
+const { issuePasswordReset } = require('../lib/accountSettings');
 
 const router = require('../lib/asyncRouter')();
 router.use((_req, res, next) => {
@@ -41,13 +41,15 @@ function validatePassword(password) {
   return '';
 }
 
-function isLockedUntilFuture(value) {
-  if (!value) return false;
-  return new Date(value).getTime() > Date.now();
+function logAuthError(operation, error) {
+  const code = typeof error?.code === 'string' && /^[A-Z][A-Z0-9_]{0,39}$/.test(error.code)
+    ? error.code
+    : 'UNEXPECTED_ERROR';
+  console.error(`[auth/${operation}] ${code}`);
 }
 
 function safeSiteUrl(value) {
-  const fallback = 'https://mooncci.site';
+  const fallback = 'https://moooncci.cn';
   const input = String(value || fallback).trim();
 
   try {
@@ -71,7 +73,7 @@ router.post('/register', authRateLimit({ name: 'register', windowMs: 60 * 60 * 1
     if (username.length < 2 || username.length > 30) {
       return res.status(400).json({ message: '用户名长度需要在 2 到 30 个字符之间。' });
     }
-    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return res.status(400).json({ message: '请填写有效的邮箱地址。' });
     }
 
@@ -104,7 +106,7 @@ router.post('/register', authRateLimit({ name: 'register', windowMs: 60 * 60 * 1
 
     res.json({ message: 'Registered successfully.' });
   } catch (err) {
-    console.error('[auth/register]', err);
+    logAuthError('register', err);
 
     if (err && err.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ message: '用户名或邮箱已存在。' });
@@ -124,7 +126,7 @@ router.post('/login', authRateLimit({ name: 'login', windowMs: 15 * 60 * 1000, m
       return res.status(400).json({ message: '请填写邮箱和密码。' });
     }
 
-    const [rows] = await db.query('SELECT * FROM users WHERE email=? LIMIT 1', [email]);
+    const [rows] = await db.query('SELECT *,locked_until > NOW() AS login_locked FROM users WHERE email=? LIMIT 1', [email]);
     const user = rows[0];
 
     if (!user) {
@@ -135,7 +137,7 @@ router.post('/login', authRateLimit({ name: 'login', windowMs: 15 * 60 * 1000, m
       return res.status(403).json({ message: '该账号已被禁用。' });
     }
 
-    if (isLockedUntilFuture(user.locked_until)) {
+    if (user.login_locked) {
       return res.status(423).json({
         message: '该账号已被临时锁定，请稍后再试。',
       });
@@ -143,38 +145,41 @@ router.post('/login', authRateLimit({ name: 'login', windowMs: 15 * 60 * 1000, m
 
     const ok = await bcrypt.compare(password, user.password_hash);
 
-    if (!ok) {
-      const nextAttempts = Number(user.login_attempts || 0) + 1;
-
-      if (nextAttempts >= MAX_LOGIN_FAILURES) {
-        await db.query(
-          'UPDATE users SET login_attempts=?, locked_until=DATE_ADD(NOW(), INTERVAL ? MINUTE) WHERE id=?',
-          [nextAttempts, LOGIN_LOCK_MINUTES, user.id]
-        );
-
-        return res.status(423).json({
-          message: '登录失败次数过多，账号已锁定 15 分钟。',
-        });
-      }
-
-      await db.query(
-        'UPDATE users SET login_attempts=?, locked_until=NULL WHERE id=?',
-        [nextAttempts, user.id]
+    const [updated] = ok
+      ? await db.execute(
+        `UPDATE users SET login_attempts=0,locked_until=NULL
+         WHERE id=? AND BINARY email=? AND BINARY password_hash=? AND status='active'
+           AND (locked_until IS NULL OR locked_until<=NOW())`,
+        [user.id, user.email, user.password_hash]
+      )
+      : await db.execute(
+        `UPDATE users
+         SET login_attempts=IF(locked_until IS NULL,login_attempts,0)+1,
+             locked_until=IF(login_attempts>=?,DATE_ADD(NOW(), INTERVAL ? MINUTE),NULL)
+         WHERE id=? AND BINARY email=? AND BINARY password_hash=? AND status='active'
+           AND (locked_until IS NULL OR locked_until<=NOW())`,
+        [MAX_LOGIN_FAILURES, LOGIN_LOCK_MINUTES, user.id, user.email, user.password_hash]
       );
-
+    const [currentRows] = await db.query(
+      `SELECT id,username,email,password_hash,role,status,can_comment,ui_locale,
+              locked_until > NOW() AS login_locked FROM users WHERE id=?`,
+      [user.id]
+    );
+    const current = currentRows[0];
+    if (current?.status === 'disabled') return res.status(403).json({ message: '该账号已被禁用。' });
+    if (current?.login_locked) return res.status(423).json({ message: '该账号已被临时锁定，请稍后再试。' });
+    if (!ok || !updated.affectedRows || !current || current.email !== user.email || current.password_hash !== user.password_hash) {
       return res.status(401).json({ message: '邮箱或密码错误。' });
     }
 
-    await db.query('UPDATE users SET login_attempts=0, locked_until=NULL WHERE id=?', [user.id]);
-
-    setAuthCookie(req, res, signToken(user, sessionStartedAt));
+    setAuthCookie(req, res, signToken(current, sessionStartedAt));
 
     res.json({
       message: '登录成功。',
-      user: publicUser(user),
+      user: publicUser(current),
     });
   } catch (err) {
-    console.error('[auth/login]', err);
+    logAuthError('login', err);
     res.status(500).json({ message: '登录失败，请稍后再试。' });
   }
 });
@@ -222,6 +227,7 @@ router.post('/logout', logoutLimiter, async (req, res) => {
 });
 
 router.post('/forgot-password', authRateLimit({ name: 'forgot-password', windowMs: 60 * 60 * 1000, max: 5, includeEmail: true }), async (req, res) => {
+  let rawToken;
   try {
     const email = String(req.body.email || '').trim().toLowerCase();
 
@@ -230,7 +236,7 @@ router.post('/forgot-password', authRateLimit({ name: 'forgot-password', windowM
     }
 
     const [rows] = await db.query(
-      'SELECT id, username, email, ui_locale FROM users WHERE email=? LIMIT 1',
+      "SELECT id, username, email, ui_locale FROM users WHERE email=? AND status='active' LIMIT 1",
       [email]
     );
 
@@ -239,19 +245,7 @@ router.post('/forgot-password', authRateLimit({ name: 'forgot-password', windowM
       return res.json({ message: GENERIC_RESET_MESSAGE });
     }
 
-    const rawToken = crypto.randomBytes(32).toString('hex');
-    const tokenHash = sha256(rawToken);
-
-    await db.query('DELETE FROM password_resets WHERE user_id=? AND used_at IS NULL', [user.id]);
-
-    await db.query(
-      `
-      INSERT INTO password_resets
-      (user_id, token_hash, expires_at)
-      VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 30 MINUTE))
-      `,
-      [user.id, tokenHash]
-    );
+    rawToken = await issuePasswordReset(user);
 
     const config = await getMailConfig();
     const siteUrl = safeSiteUrl(config.site_url || process.env.SITE_URL);
@@ -267,8 +261,15 @@ router.post('/forgot-password', authRateLimit({ name: 'forgot-password', windowM
 
     res.json({ message: GENERIC_RESET_MESSAGE });
   } catch (err) {
-    console.error('[auth/forgot-password]', err);
-    res.status(500).json({ message: '重置密码邮件发送失败，请稍后再试。' });
+    logAuthError('forgot-password', err);
+    if (rawToken) {
+      try {
+        await db.query('DELETE FROM password_resets WHERE token_hash=? AND used_at IS NULL', [sha256(rawToken)]);
+      } catch (cleanupError) {
+        logAuthError('forgot-password-cleanup', cleanupError);
+      }
+    }
+    res.json({ message: GENERIC_RESET_MESSAGE });
   }
 });
 
@@ -282,49 +283,44 @@ router.post('/reset-password', authRateLimit({ name: 'reset-password', windowMs:
     }
     const passwordError = validatePassword(password);
     if (passwordError) return res.status(400).json({ message: passwordError });
+    const invalidReset = { message: '重置链接无效或已过期，请重新获取。' };
+    if (!/^[a-f0-9]{64}$/.test(token)) return res.status(400).json(invalidReset);
     const tokenHash = sha256(token);
+    const [candidates] = await db.query(
+      'SELECT user_id FROM password_resets WHERE token_hash=? AND used_at IS NULL AND expires_at>NOW()',
+      [tokenHash]
+    );
+    if (!candidates[0]) return res.status(400).json(invalidReset);
+    const userId = candidates[0].user_id;
     const passwordHash = await bcrypt.hash(password, 10);
     const connection = await db.getConnection();
 
     try {
       await connection.beginTransaction();
 
-      const [rows] = await connection.query(
-        `
-        SELECT pr.*, u.id AS user_id
-        FROM password_resets pr
-        JOIN users u ON u.id = pr.user_id
-        WHERE pr.token_hash = ?
-          AND pr.used_at IS NULL
-          AND pr.expires_at > NOW()
-        LIMIT 1
-        FOR UPDATE
-        `,
-        [tokenHash]
-      );
-
-      const record = rows[0];
-      if (!record) {
+      // Acquire the user lock before touching reset records, as in reset issuance.
+      const [rows] = await connection.query('SELECT status FROM users WHERE id=? FOR UPDATE', [userId]);
+      if (rows[0]?.status !== 'active') {
         await connection.rollback();
-        return res.status(400).json({ message: '重置链接无效或已过期，请重新获取。' });
+        return res.status(400).json(invalidReset);
       }
 
       const [consumeResult] = await connection.query(
-        'UPDATE password_resets SET used_at=NOW() WHERE id=? AND used_at IS NULL',
-        [record.id]
+        'UPDATE password_resets SET used_at=NOW() WHERE user_id=? AND token_hash=? AND used_at IS NULL AND expires_at>NOW()',
+        [userId, tokenHash]
       );
 
       if (consumeResult.affectedRows !== 1) {
         await connection.rollback();
-        return res.status(400).json({ message: '重置链接无效或已过期，请重新获取。' });
+        return res.status(400).json(invalidReset);
       }
 
-      await connection.query('UPDATE users SET password_hash=? WHERE id=?', [passwordHash, record.user_id]);
+      await connection.query('DELETE FROM password_resets WHERE user_id=? AND used_at IS NULL', [userId]);
+      await connection.query('UPDATE users SET password_hash=?,login_attempts=0,locked_until=NULL WHERE id=?', [passwordHash, userId]);
       await connection.query(
         'INSERT INTO auth_invalidations (user_id,invalid_before) VALUES (?,?) ON DUPLICATE KEY UPDATE invalid_before=GREATEST(invalid_before,VALUES(invalid_before))',
-        [record.user_id, Date.now()]
+        [userId, Date.now()]
       );
-      await connection.query('UPDATE users SET login_attempts=0, locked_until=NULL WHERE id=?', [record.user_id]);
       await connection.commit();
     } catch (err) {
       await connection.rollback();
@@ -335,7 +331,7 @@ router.post('/reset-password', authRateLimit({ name: 'reset-password', windowMs:
 
     res.json({ message: '密码已重置，请使用新密码登录。' });
   } catch (err) {
-    console.error('[auth/reset-password]', err);
+    logAuthError('reset-password', err);
     res.status(500).json({ message: '密码重置失败，请稍后再试。' });
   }
 });

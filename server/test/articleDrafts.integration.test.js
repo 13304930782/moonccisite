@@ -1,7 +1,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 test('article drafts isolate public content, enforce versions and publish idempotently',{skip:process.env.DRAFT_INTEGRATION!=='true'},async t=>{
  const name=`mooncci_qa_drafts_${process.pid}`;
- Object.assign(process.env,{DB_HOST:'127.0.0.1',DB_PORT:process.env.TEST_DB_PORT||'33079',DB_USER:'root',DB_PASSWORD:'',DB_NAME:name,JWT_SECRET:'draft-test-secret-only-more-than-32-chars',SITE_URL:'https://mooncci.site',CSRF_TRUSTED_ORIGINS:'https://mooncci.site'});
+ // A transactional draft recheck must reuse the available connection.
+ Object.assign(process.env,{DB_HOST:'127.0.0.1',DB_PORT:process.env.TEST_DB_PORT||'33079',DB_USER:'root',DB_PASSWORD:'',DB_NAME:name,DB_CONNECTION_LIMIT:'1',JWT_SECRET:'draft-test-secret-only-more-than-32-chars',SITE_URL:'https://mooncci.site',CSRF_TRUSTED_ORIGINS:'https://mooncci.site'});
  const setup=await require('mysql2/promise').createConnection({host:'127.0.0.1',port:Number(process.env.DB_PORT),user:'root',multipleStatements:true});
  await setup.query(`CREATE DATABASE ${name} CHARACTER SET utf8mb4`);await setup.query(`USE ${name}`);await setup.query(fs.readFileSync(path.join(__dirname,'../database/schema.sql'),'utf8'));await setup.query(fs.readFileSync(path.join(__dirname,'../database/migrations/202609090002_auth_revocation.sql'),'utf8'));
  await setup.query('ALTER TABLE posts DROP COLUMN `aside`');await setup.query(fs.readFileSync(path.join(__dirname,'../database/migrations/202611120002_post_aside.sql'),'utf8'));
@@ -14,7 +15,23 @@ test('article drafts isolate public content, enforce versions and publish idempo
  const [[legacy]]=await db.query('SELECT content,version FROM posts WHERE slug="existing"');assert.equal(legacy.content,'Keep original content');assert.equal(legacy.version,1);
  const token=id=>`mooncci_token=${jwt.sign({id,sessionStartedAt:Date.now()},process.env.JWT_SECRET)}`;const cookie=token(owner.insertId);
  const server=require('../src/index').listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));t.after(async()=>{await new Promise(r=>server.close(r));await db.end();await require('../src/platformDb').end();await setup.query(`DROP DATABASE ${name}`);await setup.end();});
- const req=(url,method='GET',body,auth=cookie)=>fetch(`http://127.0.0.1:${server.address().port}/api${url}`,{method,headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest',Origin:'https://mooncci.site',Cookie:auth},...(body?{body:JSON.stringify(body)}:{})});
+ const req=(url,method='GET',body,auth=cookie)=>fetch(`http://127.0.0.1:${server.address().port}/api${url}`,{method,signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest',Origin:'https://mooncci.site',Cookie:auth},...(body?{body:JSON.stringify(body)}:{})});
+ // Taxonomy lists and their counts must use whole tags, including literal wildcard characters.
+ for(const [slug,tags] of [['tag-match',['React','CSS_100%']],['tag-related',['React Native','CSSA1000']],['tag-scalar','React'],['tag-mixed',[23,'CSS']]]) {
+  await db.query("INSERT INTO posts(title,slug,content,status,author_id,tags) VALUES (?,?,?,'published',?,?)",[slug,slug,'Fixture',owner.insertId,JSON.stringify(tags)]);
+ }
+ for(const tag of ['React','CSS_100%']) {
+  const filtered=await req(`/posts?format=paged&tag=${encodeURIComponent(tag)}`,'GET',null,'');
+  assert.equal(filtered.status,200);
+  const {items,total}=await filtered.json();
+  assert.deepEqual(items.map(post=>post.slug),['tag-match']);
+  assert.equal(total,1);
+ }
+ const tagsResponse=await req('/posts/meta/tags','GET',null,'');
+ assert.equal(tagsResponse.status,200);
+ const tags=await tagsResponse.json();
+ assert.deepEqual(tags.find(item=>item.tag==='React'),{tag:'React',count:1});
+ assert.ok(tags.every(item=>typeof item.tag==='string'));
  const direct={title:'Direct',slug:'direct-aside',content:'Direct body',summary:'Direct summary',summary_mode:'manual',status:'published',aside:'  直接保存  '};
  assert.equal((await req('/posts','POST',{...direct,aside:'字'.repeat(41)})).status,400);
  assert.equal((await req('/posts','POST',direct)).status,200);

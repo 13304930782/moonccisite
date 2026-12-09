@@ -13,7 +13,24 @@ const {payload,validateDraftSlug}=require('../lib/articlePublishing');
 const {withCoverCrop}=require('../lib/articleCoverCrop');
 function present(row){const value=withCoverCrop(typeof row.payload==='string'?JSON.parse(row.payload):row.payload);return {...row,...(row.post_slug!==undefined?{post_slug:displayArticleSlug(row.post_slug)}:{}),payload:{...value,slug:displayArticleSlug(value.slug)}};}
 const run=fn=>async(req,res,next)=>{try{if(req.params.id&&req.body?.locale!==undefined){const expected=translations.locale(req.body.locale);const current=await get(db,req.params.id,req.user);if(current.locale!==expected)throw error('Draft language does not match.',409);}await fn(req,res);}catch(e){e=articleSlugWriteError(e);if(e.code==='ER_DUP_ENTRY')return res.status(409).json({message:'链接别名或草稿已存在，请重新加载后重试。'});if(e.status)return res.status(e.status).json({message:e.message});next(e);}};
-async function transaction(req,fn){const c=await db.getConnection();try{await c.beginTransaction();const user=await getUserFromRequest(req);if(!user||user.status!=='active'||(!workflow.enabled()&&!['owner','admin','editor'].includes(user.role)))throw error('请重新登录。',401);const r=await fn(c,user);await c.commit();return r;}catch(e){await c.rollback();throw e;}finally{c.release();}}
+async function transaction(req, fn) {
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const user = await getUserFromRequest(req, connection);
+    if (!user || user.status !== 'active' || (!workflow.enabled() && !['owner', 'admin', 'editor'].includes(user.role))) {
+      throw error('请重新登录。', 401);
+    }
+    const result = await fn(connection, user);
+    await connection.commit();
+    return result;
+  } catch (e) {
+    await connection.rollback();
+    throw e;
+  } finally {
+    connection.release();
+  }
+}
 async function get(c,id,user,lock=false){const [[row]]=await c.query(`SELECT d.*,p.status AS post_status,p.author_id AS post_author_id,p.aside AS post_aside FROM article_drafts d LEFT JOIN posts p ON p.id=d.post_id WHERE d.id=?${lock?' FOR UPDATE':''}`,[id]);if(!row||!allowed(user,row)||(row.post_id&&!isAdminLike(user)&&Number(row.post_author_id)!==Number(user.id)))throw error('草稿不存在或无权限。',404);const result=present(row);if(!Object.hasOwn(result.payload,'aside'))result.payload.aside=row.post_aside??null;if(result.locale==='en'&&result.post_id){const [[source]]=await c.query('SELECT * FROM posts WHERE id=?',[result.post_id]);const [[translation]]=await c.query("SELECT status,source_hash,version FROM post_translations WHERE post_id=? AND locale='en'",[result.post_id]);if(source){const shared=payload(withCoverCrop({...source,slug:displayArticleSlug(source.slug)}));result.payload={...shared,title:result.payload.title,summary:result.payload.summary,content:result.payload.content,summary_mode:'manual'};}result.current_source_hash=source?translations.sourceHash(source):'';result.source_changed=!!(source&&result.source_hash!==result.current_source_hash);result.translation_status=translation?.status||'draft';}if(workflow.enabled()){const [[w]]=await c.query('SELECT state,reason,scheduled_at,draft_version FROM article_workflows WHERE draft_id=?',[id]);result.workflow=w||{state:'draft'};}return result;}
 const fields=p=>[p.title.trim(),p.slug.trim(),p.summary,p.content,p.cover_image,p.category,JSON.stringify(p.tags)];
 router.post('/import',adminOnly,rateLimit({windowMs:60000,limit:3,standardHeaders:true,legacyHeaders:false}),run(async(req,res)=>{

@@ -27,8 +27,8 @@ function canManagePost(user, post) {
 
 function parseTags(raw) {
   try {
-    if (Array.isArray(raw)) return raw;
-    return JSON.parse(raw || '[]');
+    const tags = Array.isArray(raw) ? raw : JSON.parse(raw || '[]');
+    return Array.isArray(tags) ? tags.filter((tag) => typeof tag === 'string') : [];
   } catch {
     return [];
   }
@@ -119,8 +119,8 @@ function buildListQuery(query) {
   }
 
   if (tag) {
-    where.push(`p.tags LIKE ?`);
-    params.push(`%${tag}%`);
+    where.push(`JSON_TYPE(p.tags) = 'ARRAY' AND JSON_CONTAINS(p.tags, JSON_QUOTE(?))`);
+    params.push(tag);
   }
 
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';

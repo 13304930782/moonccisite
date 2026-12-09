@@ -62,11 +62,11 @@ test('declared trash moves participate in rollback while dynamically created pat
  await assert.rejects(mediaFileTransaction(fakeDb(),dir,[file,trash],async(_c,journal)=>{journal.changed(file);await fs.rename(file,trash);journal.created(trash);throw Error('metadata failed')}),/metadata failed/);
  assert.equal(await fs.readFile(file,'utf8'),'original');await assert.rejects(fs.access(trash));
 });
-test('upload callback forwards a metadata failure to Express without an unhandled rejection',async()=>{
+test('upload handler forwards a metadata failure to Express without an unhandled rejection',async()=>{
  const source=require('node:fs').readFileSync(path.join(__dirname,'../src/routes/upload.js'),'utf8');
  const snippet=source.slice(source.indexOf("router.post('/image'"),source.indexOf('module.exports ='));
  let handler;const vm=require('node:vm'),error=Error('metadata unavailable');
- const scope={router:{post:(_path,...handlers)=>{handler=handlers.at(-1)}},authRequired:()=>{},contributor:()=>{},require:()=>()=>()=>{},upload:{single:()=> (_req,_res,callback)=>callback(null)},getDetectedImageInfo:async()=>({ok:true}),checkedUploadPath:()=>'/fixture',normalizeQuality:()=> 'original',compressImageIfNeeded:async()=>({quality:'original'}),getImageMeta:async()=>({}),upsertMediaRecord:async()=>{throw error},path,console};
+ const scope={router:{post:(_path,...handlers)=>{handler=handlers.at(-1)}},authRequired:()=>{},contributor:()=>{},require:()=>()=>()=>{},stageAndPublishImage:async()=>{throw error}};
  vm.runInNewContext(snippet,scope);
  const received=await new Promise(resolve=>handler({file:{filename:'fixture.png',originalname:'fixture.png'},body:{},user:{id:1}},{status(){return this},json(){}},resolve));
  assert.equal(received,error);

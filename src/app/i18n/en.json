@@ -3168,6 +3168,7 @@
   "你已经拥有写文章权限": "You already have permission to write articles",
   "请填写申请理由": "Enter a reason for your application",
   "你已经提交过申请，请等待管理员审核": "You have already applied. Please wait for an administrator to review it.",
+  "申请理由过长，请缩短后重试。": "Your application reason is too long. Shorten it and try again.",
   "链接别名或草稿已存在，请重新加载后重试。": "The slug alias or draft already exists. Reload and try again.",
   "未发布修改已丢弃，已有文章保持不变。": "Unpublished changes discarded. The existing article is unchanged.",
   "账号不可用。": "Account unavailable.",

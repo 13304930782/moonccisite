@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const { DEFAULT_SITE_ORIGIN } = require('./lib/siteIdentity');
 const authRoutes = require('./routes/auth-cookie');
 const postRoutes = require('./routes/posts');
 const adminRoutes = require('./routes/admin');
@@ -43,7 +44,7 @@ app.use(helmet({
 
 // CORS 白名单
 app.use(cors({
-  origin: String(process.env.CORS_ORIGINS || 'https://mooncci.site,https://www.mooncci.site').split(',').map(value => value.trim()).filter(Boolean),
+  origin: String(process.env.CORS_ORIGINS || DEFAULT_SITE_ORIGIN).split(',').map(value => value.trim()).filter(Boolean),
   credentials: true,
 }));
 
@@ -64,12 +65,10 @@ const imageVariantLimiter = rateLimit({
     : res.sendStatus(404),
 });
 app.get('/api/image-variants/:width/:name', imageVariantLimiter, require('./lib/imageVariants')(uploadRoutes.uploadDir));
-app.use('/api/uploads', express.static(uploadRoutes.uploadDir, {
-  setHeaders: require('./lib/publicImageHeaders'),
-}));
+app.use('/api/uploads', uploadRoutes.publicFiles);
 
 const trustedRequestOrigins = new Set(
-  String(process.env.CSRF_TRUSTED_ORIGINS || process.env.CORS_ORIGINS || 'https://mooncci.site,https://www.mooncci.site')
+  String(process.env.CSRF_TRUSTED_ORIGINS || process.env.CORS_ORIGINS || DEFAULT_SITE_ORIGIN)
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean)

@@ -14,13 +14,32 @@ test('real media rename and repeated compression keep file, dimensions and artic
  // Evaluate the real route with its real dependencies, only relocating its uploads directory.
  const routeFile=require.resolve('../src/routes/upload'),m={exports:{}};
  new Function('require','module','__dirname',fs.readFileSync(routeFile,'utf8'))(require('node:module').createRequire(routeFile),m,path.join(fixture,'server/src/routes'));
- const express=require('express'),app=express();app.use(express.json());app.use('/api/upload',m.exports.router);app.use('/api/posts',require('../src/routes/posts'));server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+ const express=require('express'),app=express();app.use(express.json());app.use('/api/upload',m.exports.router);app.use('/api/uploads',m.exports.publicFiles);app.use('/api/posts',require('../src/routes/posts'));app.use((_err,_req,res,_next)=>res.status(500).json({message:'Fixture error'}));server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
  const origin='http://127.0.0.1:'+server.address().port,token=require('jsonwebtoken').sign({id:user.insertId,sessionStartedAt:Date.now()},process.env.JWT_SECRET);
  const request=async(url,method='GET',body)=>{const r=await fetch(origin+'/api'+url,{method,headers:{Authorization:'Bearer '+token,...(body instanceof FormData?{}:{'Content-Type':'application/json'})},...(body?{body:body instanceof FormData?body:JSON.stringify(body)}:{})});return {status:r.status,body:await r.json()};};
  const ok=async(...args)=>{const r=await request(...args);assert.equal(r.status,200,JSON.stringify(r.body));return r.body;};
  const data=await sharp({create:{width:2201,height:821,channels:3,background:'#777'}}).png().toBuffer();
- const form=new FormData();form.append('quality','original');form.append('image',new Blob([data],{type:'image/png'}),'workflow.png');
- const uploaded=await ok('/upload/image','POST',form);
+ const form=(bytes,quality='original')=>{const input=new FormData();input.append('quality',quality);input.append('image',new Blob([bytes],{type:'image/png'}),'workflow.png');return input;};
+ const files=()=>fs.readdirSync(m.exports.uploadDir,{withFileTypes:true}).filter(entry=>entry.isFile()).map(entry=>entry.name);
+ const initialFiles=files();
+ const privateDirectory=fs.mkdtempSync(path.join(m.exports.uploadDir,'.upload-'));
+ try{
+  fs.writeFileSync(path.join(privateDirectory,'fixture.png'),data);
+  const stagedAsset=await fetch(origin+'/api/uploads/'+path.basename(privateDirectory)+'/fixture.png');
+  assert.equal(stagedAsset.status,404);
+ }finally{fs.rmSync(privateDirectory,{recursive:true,force:true});}
+ assert.equal((await request('/upload/image','POST',form(Buffer.from('ordinary non-image fixture')))).status,400);
+ assert.deepEqual(files(),initialFiles);
+ await setup.query("CREATE TRIGGER reject_test_media BEFORE INSERT ON media_assets FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Fixture metadata failure'");
+ try{assert.equal((await request('/upload/image','POST',form(data,'medium'))).status,500);}
+ finally{await setup.query('DROP TRIGGER reject_test_media');}
+ assert.deepEqual(files(),initialFiles,'known database failure must not leave a public image');
+ assert.equal((await setup.query('SELECT COUNT(*) n FROM media_assets'))[0][0].n,0);
+ assert.ok(!fs.readdirSync(m.exports.uploadDir).some(name=>name.startsWith('.upload-')),'failed requests must clean staging');
+ const uploaded=await ok('/upload/image','POST',form(data));
+ const image=await fetch(origin+uploaded.url);
+ assert.equal(image.status,200);
+ assert.deepEqual(Buffer.from(await image.arrayBuffer()),data);
  const editorial={title:'Media '+uploaded.url,summary:'Approved description '+uploaded.url,category:'Category '+uploaded.url,tags:[uploaded.url],source_url:'https://source.example'+uploaded.url};
  const external='https://external.example'+uploaded.url,prefix=uploaded.url+'-other.webp';
  const articleContent=url=>'![test]('+url+') ![absolute](https://mooncci.site'+url+'?v=1#preview) ![external]('+external+') ![prefix]('+prefix+')';

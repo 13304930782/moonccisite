@@ -20,17 +20,22 @@ async function invalidate(connection, id) {
   await connection.query('DELETE FROM password_resets WHERE user_id=?', [id]);
   await connection.query('DELETE FROM account_challenges WHERE user_id=?', [id]);
 }
-async function sendReset(user) {
-  if (user.deleted_at || user.status !== 'active' || !emailValid(user.email)) throw fail('该账号不能接收密码重置邮件。');
+async function issuePasswordReset(user) {
   const token = crypto.randomBytes(32).toString('hex');
   const c = await db.getConnection();
   try {
     await c.beginTransaction();
     const current = await profile(c, user.id, true);
     if (current.email !== user.email || current.deleted_at || current.status !== 'active') throw fail('账号资料已变化，请刷新后重试。', 409);
+    await c.query('DELETE FROM password_resets WHERE user_id=? AND used_at IS NULL', [user.id]);
     await c.query('INSERT INTO password_resets(user_id,token_hash,expires_at) VALUES (?,?,DATE_ADD(NOW(),INTERVAL 30 MINUTE))', [user.id, hash(token)]);
     await c.commit();
   } catch (error) { await c.rollback(); throw error; } finally { c.release(); }
+  return token;
+}
+async function sendReset(user) {
+  if (user.deleted_at || user.status !== 'active' || !emailValid(user.email)) throw fail('该账号不能接收密码重置邮件。');
+  const token = await issuePasswordReset(user);
   try {
     const sent = await sendMail({ to: user.email, ...require('./serverMessages').passwordReset(user.ui_locale||'zh-CN',require('./loginDestination').resetLink(siteOrigin(),token,'/account/settings')) });
     if (!sent.sent) throw new Error();
@@ -57,4 +62,4 @@ async function changeEmail(c, user, email) {
   await invalidate(c,user.id);
   return {...user,email};
 }
-module.exports = { profile, canManage, invalidate, sendReset, consumeChallenge, emailValid, fail, hash, sessionHash, changeEmail };
+module.exports = { profile, canManage, invalidate, issuePasswordReset, sendReset, consumeChallenge, emailValid, fail, hash, sessionHash, changeEmail };

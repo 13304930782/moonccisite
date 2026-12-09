@@ -52,12 +52,12 @@ test('HTML redirects only published numeric or historical URLs and canonical met
   assert.equal(response.status,301);assert.equal(response.headers.get('location'),'/article/'+post.slug+'?utm_source=old&mode=read');
  }
  assert.equal(renders,0,'redirects do not fetch or render the article twice');
- let response=await fetch(base+articlePath(post));assert.equal(response.status,200);assert.match(await response.text(),/rel="canonical" href="https:\/\/mooncci.site\/article\/cities-skylines-2-basic-mods"/);
+ let response=await fetch(base+articlePath(post));assert.equal(response.status,200);assert.match(await response.text(),/rel="canonical" href="https:\/\/moooncci.cn\/article\/cities-skylines-2-basic-mods"/);
  response=await fetch(base+articlePath(legacy));assert.equal(response.status,200,'percent-encoded historical slug is decoded once');
  for(const key of ['999','private-draft','old-private-slug','a%2Fb']){
   const response=await fetch(base+'/article/'+key,{redirect:'manual'});assert.equal(response.status,404,key);assert.equal(response.headers.get('location'),null);assert.doesNotMatch(await response.text(),/Public article summary|BlogPosting/);
  }
- response=await fetch(base+'/api/seo?path='+encodeURIComponent('/article/20'));assert.equal(response.status,200);const meta=await response.json();assert.equal(meta.canonical,'https://mooncci.site'+articlePath(post));assert.ok(meta.jsonLd['@graph'].some(x=>x['@type']==='BlogPosting'&&x.url===meta.canonical));
+ response=await fetch(base+'/api/seo?path='+encodeURIComponent('/article/20'));assert.equal(response.status,200);const meta=await response.json();assert.equal(meta.canonical,'https://moooncci.cn'+articlePath(post));assert.ok(meta.jsonLd['@graph'].some(x=>x['@type']==='BlogPosting'&&x.url===meta.canonical));
  const sitemap=await (await fetch(base+'/sitemap.xml')).text();assert.match(sitemap,/article\/cities-skylines-2-basic-mods/);assert.doesNotMatch(sitemap,/article\/20</);
 });
 

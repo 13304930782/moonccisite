@@ -12,6 +12,7 @@ test('updates share moderation, replies and likes while isolating posts, drafts 
     const suffix = Date.now();
     const [owner] = await db.query("INSERT INTO users(username,email,password_hash,role,status,can_comment) VALUES (?,?,'fixture','owner','active',1)", [`uc-owner-${suffix}`, `uco${suffix}@example.test`]);
     const [reader] = await db.query("INSERT INTO users(username,email,password_hash,role,status,can_comment) VALUES (?,?,'fixture','user','active',1)", [`uc-user-${suffix}`, `ucu${suffix}@example.test`]);
+    const [anotherReader] = await db.query("INSERT INTO users(username,email,password_hash,role,status,can_comment) VALUES (?,?,'fixture','user','active',1)", [`uc-other-${suffix}`, `ucx${suffix}@example.test`]);
     const [note] = await db.query("INSERT INTO updates(content,status,author_id,published_at) VALUES ('note fixture','published',?,NOW())", [owner.insertId]);
     const [other] = await db.query("INSERT INTO updates(content,status,author_id) VALUES ('draft fixture','draft',?)", [owner.insertId]);
     const [post] = await db.query("INSERT INTO posts(title,slug,content,status,author_id) VALUES ('post fixture',?,'body','published',?)", [`uc-${suffix}`, owner.insertId]);
@@ -19,7 +20,7 @@ test('updates share moderation, replies and likes while isolating posts, drafts 
       await new Promise(r => server.close(r));
       await db.query('DELETE FROM updates WHERE id IN (?,?)', [note.insertId, other.insertId]);
       await db.query('DELETE FROM posts WHERE id=?', [post.insertId]);
-      await db.query('DELETE FROM users WHERE id IN (?,?)', [owner.insertId, reader.insertId]);
+      await db.query('DELETE FROM users WHERE id IN (?,?,?)', [owner.insertId, reader.insertId, anotherReader.insertId]);
       await db.end(); await platform.end();
     });
     const request = (path, id, method = 'GET', body) => fetch(`http://127.0.0.1:${server.address().port}/api${path}`, {
@@ -36,6 +37,7 @@ test('updates share moderation, replies and likes while isolating posts, drafts 
     const pending = await (await request(endpoint, reader.insertId)).json();
     assert.equal(pending.length, 1); assert.equal(pending[0].status, 'pending');
     assert.equal(pending[0].post_id, null); assert.equal(pending[0].update_id, note.insertId);
+    assert.equal((await request(endpoint, anotherReader.insertId, 'POST', { content: 'reply to hidden user', reply_to_user_id: reader.insertId })).status, 400);
     assert.equal((await request(`/admin/comments/${pending[0].id}`, owner.insertId, 'PUT', { status: 'visible' })).status, 200);
     const visible = await (await request(endpoint)).json(); assert.equal(visible.length, 1);
     assert.equal((await request(endpoint, owner.insertId, 'POST', { content: 'reply', parent_id: visible[0].id, reply_to_user_id: reader.insertId })).status, 200);

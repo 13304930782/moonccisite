@@ -24,16 +24,18 @@ router.use(authRequired,require('express-rate-limit')({windowMs:60000,limit:120,
 router.get('/preferences',async(req,res)=>{
  const p=await service.preferences(db,req.user.id);res.json({comment_email:!!p.comment_email,reply_email:!!p.reply_email,history_enabled:!!p.history_enabled,email_verified:p.verified_email===req.user.email,history_epoch:Number(p.history_epoch)});
 });
-router.put('/preferences',async(req,res)=>service.transaction(async c=>{
- const p=await service.preferences(c,req.user.id,true);
- for(const key of ['comment_email','reply_email','history_enabled'])if(req.body[key]!==undefined&&typeof req.body[key]!=='boolean')throw fail('设置值无效。');
- if((req.body.comment_email||req.body.reply_email)&&p.verified_email!==req.user.email)throw fail('请先验证当前邮箱。');
- const history=req.body.history_enabled??!!p.history_enabled;
- await c.query('UPDATE engagement_preferences SET comment_email=?,reply_email=?,history_enabled=?,history_epoch=history_epoch+? WHERE user_id=?',[Number(req.body.comment_email??p.comment_email),Number(req.body.reply_email??p.reply_email),Number(history),Number(history!==!!p.history_enabled),req.user.id]);
- // Cancel pending messages when disabled; re-enabling must not send old messages.
- for(const kind of ['comment','reply'])if(req.body[kind+'_email']===false)await c.query("UPDATE notification_mail_jobs j JOIN account_notifications n ON n.id=j.notification_id SET j.state='skipped' WHERE n.user_id=? AND n.kind=? AND j.state='pending'",[req.user.id,kind]);
+router.put('/preferences',async(req,res)=>{
+ await service.transaction(async c=>{
+  const p=await service.preferences(c,req.user.id,true);
+  for(const key of ['comment_email','reply_email','history_enabled'])if(req.body[key]!==undefined&&typeof req.body[key]!=='boolean')throw fail('设置值无效。');
+  if((req.body.comment_email||req.body.reply_email)&&p.verified_email!==req.user.email)throw fail('请先验证当前邮箱。');
+  const history=req.body.history_enabled??!!p.history_enabled;
+  await c.query('UPDATE engagement_preferences SET comment_email=?,reply_email=?,history_enabled=?,history_epoch=history_epoch+? WHERE user_id=?',[Number(req.body.comment_email??p.comment_email),Number(req.body.reply_email??p.reply_email),Number(history),Number(history!==!!p.history_enabled),req.user.id]);
+  // Cancel pending messages when disabled; re-enabling must not send old messages.
+  for(const kind of ['comment','reply'])if(req.body[kind+'_email']===false)await c.query("UPDATE notification_mail_jobs j JOIN account_notifications n ON n.id=j.notification_id SET j.state='skipped' WHERE n.user_id=? AND n.kind=? AND j.state='pending'",[req.user.id,kind]);
+ });
  res.json({ok:true});
-}));
+});
 router.post('/verify-email',async(req,res)=>{
  if(!require('../lib/accountSettings').emailValid(req.user.email))throw fail('请先在账号设置中绑定有效邮箱。');
  const code=String(crypto.randomInt(100000,1000000));
@@ -79,22 +81,27 @@ router.get('/history/:postId',async(req,res)=>{
  const [[row]]=await db.query("SELECT h.* FROM article_reading_history h JOIN posts p ON p.id=h.post_id WHERE h.user_id=? AND h.post_id=? AND p.status='published' AND h.updated_at>=?",[req.user.id,req.params.postId,Date.now()-180*86400000]);
  res.json({enabled:!!p.history_enabled,epoch:Number(p.history_epoch),item:row||null});
 });
-router.put('/history/:postId',async(req,res)=>service.transaction(async c=>{
+router.put('/history/:postId',async(req,res)=>{
  const {anchor='',progress,revision,epoch}=req.body;
  if(typeof anchor!=='string'||anchor.length>200||!Number.isFinite(progress)||progress<0||progress>1||!Number.isSafeInteger(revision)||revision<0)throw fail('阅读进度无效。');
- const p=await service.preferences(c,req.user.id,true);
- if(!p.history_enabled||Number(epoch)!==Number(p.history_epoch))throw fail('阅读记录设置已变化。',409);
- const [[post]]=await c.query("SELECT id FROM posts WHERE id=? AND status='published'",[req.params.postId]);if(!post)throw fail('文章不可用。',404);
- const [[old]]=await c.query('SELECT revision FROM article_reading_history WHERE user_id=? AND post_id=? FOR UPDATE',[req.user.id,req.params.postId]);
- if(Number(old?.revision||0)!==revision)throw fail('另一页面已更新进度，请重新打开文章。',409);
- await c.query('INSERT INTO article_reading_history(user_id,post_id,anchor,progress,revision,updated_at) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE anchor=VALUES(anchor),progress=VALUES(progress),revision=VALUES(revision),updated_at=VALUES(updated_at)',[req.user.id,post.id,anchor,progress,revision+1,Date.now()]);
+ await service.transaction(async c=>{
+  const p=await service.preferences(c,req.user.id,true);
+  if(!p.history_enabled||Number(epoch)!==Number(p.history_epoch))throw fail('阅读记录设置已变化。',409);
+  const [[post]]=await c.query("SELECT id FROM posts WHERE id=? AND status='published'",[req.params.postId]);if(!post)throw fail('文章不可用。',404);
+  const [[old]]=await c.query('SELECT revision FROM article_reading_history WHERE user_id=? AND post_id=? FOR UPDATE',[req.user.id,req.params.postId]);
+  if(Number(old?.revision||0)!==revision)throw fail('另一页面已更新进度，请重新打开文章。',409);
+  await c.query('INSERT INTO article_reading_history(user_id,post_id,anchor,progress,revision,updated_at) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE anchor=VALUES(anchor),progress=VALUES(progress),revision=VALUES(revision),updated_at=VALUES(updated_at)',[req.user.id,post.id,anchor,progress,revision+1,Date.now()]);
+ });
  res.json({revision:revision+1});
-}));
-router.delete(['/history','/history/:postId'],async(req,res)=>service.transaction(async c=>{
- await service.preferences(c,req.user.id,true);
- await c.query('UPDATE engagement_preferences SET history_epoch=history_epoch+1 WHERE user_id=?',[req.user.id]);
- await c.query('DELETE FROM article_reading_history WHERE user_id=?'+(req.params.postId?' AND post_id=?':''),[req.user.id,...(req.params.postId?[req.params.postId]:[])]);res.json({ok:true});
-}));
+});
+router.delete(['/history','/history/:postId'],async(req,res)=>{
+ await service.transaction(async c=>{
+  await service.preferences(c,req.user.id,true);
+  await c.query('UPDATE engagement_preferences SET history_epoch=history_epoch+1 WHERE user_id=?',[req.user.id]);
+  await c.query('DELETE FROM article_reading_history WHERE user_id=?'+(req.params.postId?' AND post_id=?':''),[req.user.id,...(req.params.postId?[req.params.postId]:[])]);
+ });
+ res.json({ok:true});
+});
 router.use((e,_req,res,_next)=>{if(!e.status)console.error('[engagement]',e.code||e.message);res.status(e.status||500).json({message:e.status?e.message:'操作失败，请稍后重试。'});});
 module.exports=router;
 

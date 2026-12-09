@@ -58,7 +58,7 @@ test('real app preserves original CSRF and handles malformed JSON without loggin
   const send = headers => fetch(origin+'/api/mail-setup/profile', { method: 'POST', headers: { 'Content-Type': 'text/plain', ...headers }, body: 'Ada@mooncci.site' });
   assert.equal((await send({})).status, 403);
   assert.equal((await send({ 'X-Requested-With': 'XMLHttpRequest', Origin: 'https://evil.test' })).status, 403);
-  assert.equal((await send({ 'X-Requested-With': 'XMLHttpRequest', Origin: 'https://mooncci.site' })).status, 201);
+  assert.equal((await send({ 'X-Requested-With': 'XMLHttpRequest', Origin: 'https://moooncci.cn' })).status, 201);
   const r = await send({ 'Content-Type': 'application/json' }); assert.equal(r.status, 415); assert.match(r.headers.get('cache-control'), /no-store/);
 });
 

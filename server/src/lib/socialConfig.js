@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const db = require('../db');
+const { DEFAULT_SITE_ORIGIN } = require('./siteIdentity');
 const PROVIDERS = Object.freeze({ github: 'GitHub', google: 'Google', qq: 'QQ', wechat: '微信', gitee: 'Gitee', microsoft: 'Microsoft' });
 const DEFAULT_GOOGLE_CLIENT_ID = '614401761904-4g7soo2d1clsnui71h5tb9ia4j1t530m.apps.googleusercontent.com';
 const validProvider = value => Object.hasOwn(PROVIDERS, value);
@@ -26,7 +27,7 @@ function decrypt(value, provider) {
   return Buffer.concat([cipher.update(data), cipher.final()]).toString('utf8');
 }
 function siteOrigin() {
-  const url = new URL(process.env.SITE_URL || 'https://mooncci.site');
+  const url = new URL(process.env.SITE_URL || DEFAULT_SITE_ORIGIN);
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))) {
     throw new Error('SITE_URL must use HTTPS');
   }

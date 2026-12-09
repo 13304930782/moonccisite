@@ -48,13 +48,13 @@ function getAuthTokenFromRequest(req) {
   return parseCookies(req)[AUTH_COOKIE_NAME] || null;
 }
 
-async function getUserFromRequest(req) {
+async function getUserFromRequest(req, connection) {
   const token = getAuthTokenFromRequest(req);
   if (!token) return null;
 
   const payload = jwt.verify(token, process.env.JWT_SECRET);
 
-  const [rows] = await db.query(
+  const [rows] = await (connection || db).query(
     `SELECT id, username, email, role, status, can_comment, ui_locale FROM users
      WHERE id=?
        AND NOT EXISTS (SELECT 1 FROM auth_revocations WHERE token_hash=?)
@@ -63,7 +63,10 @@ async function getUserFromRequest(req) {
     [payload.id, crypto.createHash('sha256').update(token).digest('hex'), payload.sessionStartedAt || Number(payload.iat || 0) * 1000]
   );
 
-  if(rows[0]&&rows[0].status!=='disabled'&&require('../services/loginSessions').enabled())await require('../services/loginSessions').register(req,payload,token);
+  // The request guard already tracks activity before transactional rechecks.
+  if (!connection && rows[0] && rows[0].status !== 'disabled' && require('../services/loginSessions').enabled()) {
+    await require('../services/loginSessions').register(req, payload, token);
+  }
   return rows[0] || null;
 }
 
