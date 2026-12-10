@@ -198,6 +198,12 @@ jobs:
       - name: Build the manifest-scoped archive for this exact commit
         shell: bash
         run: python scripts/build-audit-production-release.py "$RUNNER_TEMP/mooncci-production-${GITHUB_SHA:0:12}.tar.gz"
+      - name: Rehearse the exact package and roll back using synthetic data
+        shell: bash
+        run: |
+          bash scripts/start-mysql57-qa.sh
+          node server/scripts/test-integration.js --prepare-only
+          python scripts/rehearse-production-overlay.py "$RUNNER_TEMP/mooncci-production-${GITHUB_SHA:0:12}.tar.gz" "$GITHUB_SHA" "$RUNNER_TEMP"
       - uses: actions/upload-artifact@v4
         with:
           name: linux-production-release
