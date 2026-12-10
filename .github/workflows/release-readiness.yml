@@ -86,11 +86,16 @@ jobs:
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         shell: bash
         run: |
-          DB_NAME=mooncci_electricity_rss_qa ELECTRICITY_RSS_INTEGRATION=true ELECTRICITY_HISTORY_INTEGRATION=true \
-            node --test --test-reporter=tap --test-concurrency=1 server/test/electricityRss.integration.test.js server/test/electricityHistorySync.integration.test.js | tee "$RUNNER_TEMP/electricity57.tap"
-          grep -qx '# skipped 0' "$RUNNER_TEMP/electricity57.tap"
+          # The RSS suite creates the legacy tables consumed by history sync.
+          DB_NAME=mooncci_electricity_rss_qa ELECTRICITY_RSS_INTEGRATION=true \
+            node --test --test-reporter=tap server/test/electricityRss.integration.test.js | tee "$RUNNER_TEMP/electricity57-rss.tap"
+          grep -qx '# skipped 0' "$RUNNER_TEMP/electricity57-rss.tap"
+          DB_NAME=mooncci_electricity_rss_qa ELECTRICITY_HISTORY_INTEGRATION=true \
+            node --test --test-reporter=tap server/test/electricityHistorySync.integration.test.js | tee "$RUNNER_TEMP/electricity57-history.tap"
+          grep -qx '# skipped 0' "$RUNNER_TEMP/electricity57-history.tap"
           DB_NAME=mooncci_electricity_rooms_qa ELECTRICITY_ROOMS_INTEGRATION=true \
-            node --test server/test/electricityRooms.integration.test.js
+            node --test --test-reporter=tap server/test/electricityRooms.integration.test.js | tee "$RUNNER_TEMP/electricity57-rooms.tap"
+          grep -qx '# skipped 0' "$RUNNER_TEMP/electricity57-rooms.tap"
       - name: Restore synthetic backup into a separate schema
         if: ${{ !cancelled() && steps.mysql.outcome == 'success' }}
         shell: bash
@@ -121,7 +126,7 @@ jobs:
           name: mysql57-integration-reports
           path: |
             ${{ runner.temp }}/mysql57.tap
-            ${{ runner.temp }}/electricity57.tap
+            ${{ runner.temp }}/electricity57-*.tap
           if-no-files-found: ignore
   linux-offline:
     name: Linux offline release and rollback

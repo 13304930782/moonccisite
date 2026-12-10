@@ -8,7 +8,9 @@ def safe(root,name):
     if rel.is_absolute() or '..' in rel.parts or not rel.parts or '\\' in name: raise ValueError('Unsafe manifest path')
     p=root.joinpath(*rel.parts)
     try:
-        p.resolve().relative_to(root.resolve())
+        resolved_root=str(root.resolve())
+        if os.path.commonpath((resolved_root,str(p.resolve())))!=resolved_root:
+            raise ValueError('Path outside root')
     except ValueError:
         raise ValueError('Path outside root')
     cursor=p

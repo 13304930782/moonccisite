@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 test('phase 1: ownership, review snapshots, scheduler recovery and series visibility',{skip:process.env.PUBLISHING_INTEGRATION!=='true'},async t=>{
  const name='mooncci_qa_publishing_'+process.pid;
- Object.assign(process.env,{DB_HOST:'127.0.0.1',DB_PORT:process.env.TEST_DB_PORT||'33079',DB_USER:'root',DB_PASSWORD:'',DB_NAME:name,JWT_SECRET:'publishing-test-secret-only-more-than-32-chars',SITE_URL:'https://mooncci.site',PUBLISHING_ENABLED:'true',MAIL_ENABLED:'false',NEWSLETTER_DELIVERY_ENABLED:'false',GITHUB_SYNC_ENABLED:'false'});
+ Object.assign(process.env,{DB_HOST:'127.0.0.1',DB_PORT:process.env.TEST_DB_PORT||'33079',DB_USER:'root',DB_PASSWORD:'',DB_NAME:name,JWT_SECRET:'publishing-test-secret-only-more-than-32-chars',SITE_URL:'https://moooncci.cn',CSRF_TRUSTED_ORIGINS:'https://moooncci.cn',PUBLISHING_ENABLED:'true',MAIL_ENABLED:'false',NEWSLETTER_DELIVERY_ENABLED:'false',GITHUB_SYNC_ENABLED:'false'});
  const setup=await require('mysql2/promise').createConnection({host:'127.0.0.1',port:Number(process.env.DB_PORT),user:'root',multipleStatements:true});
  await setup.query('CREATE DATABASE '+name+' CHARACTER SET utf8mb4');await setup.query('USE '+name);
  await setup.query(fs.readFileSync(path.join(__dirname,'../database/schema.sql'),'utf8'));
@@ -27,7 +27,7 @@ test('phase 1: ownership, review snapshots, scheduler recovery and series visibi
  const cookie=role=>'mooncci_token='+jwt.sign({id:users[role],sessionStartedAt:Date.now()},process.env.JWT_SECRET);
  const server=require('../src/index').listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
  t.after(async()=>{await new Promise(r=>server.close(r));await db.end();await require('../src/platformDb').end();await setup.query('DROP DATABASE '+name);await setup.end();});
- const request=(url,method='GET',body,role='user')=>fetch('http://127.0.0.1:'+server.address().port+'/api'+url,{method,headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest',Origin:'https://mooncci.site',Cookie:role?cookie(role):''},...(body?{body:JSON.stringify(body)}:{})});
+ const request=(url,method='GET',body,role='user')=>fetch('http://127.0.0.1:'+server.address().port+'/api'+url,{method,headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest',Origin:process.env.SITE_URL,Cookie:role?cookie(role):''},...(body?{body:JSON.stringify(body)}:{})});
  async function ok(url,method,body,role){const r=await request(url,method,body,role),data=await r.json();assert.equal(r.status,200,JSON.stringify(data));return data;}
  async function draft(role='user'){return ok('/article-drafts','POST',{id:crypto.randomUUID(),payload:{title:'Reviewed article',content:'Original public content',slug:'test-'+crypto.randomUUID()}},role);}
  const act=(d,action,role='admin',extra={})=>ok('/publishing/'+d.id+'/'+action,'POST',{version:d.version,...extra},role);

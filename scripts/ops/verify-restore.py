@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Verify a restic restore in a NEW isolated directory. Never writes to production."""
-import argparse, hashlib, json, pathlib, re, stat, sys
+import argparse, hashlib, json, os, pathlib, re, stat, sys
 
 def verify(directory):
     root=pathlib.Path(directory).resolve(strict=True)
@@ -12,14 +12,16 @@ def verify(directory):
     if not isinstance(listed,dict) or not {'database.sql','app.env'}.issubset(listed):
         raise ValueError('Incomplete manifest')
     found={}
-    for file in root.rglob('*'):
-        mode=file.lstat().st_mode
-        if stat.S_ISDIR(mode):
-            continue
-        if not stat.S_ISREG(mode):
-            raise ValueError('Unsafe restored path')
-        if file!=manifest_path:
-            found[file.relative_to(root).as_posix()]=file
+    for directory, dirs, files in os.walk(str(root)):
+        for name in dirs+files:
+            file=pathlib.Path(directory)/name
+            mode=file.lstat().st_mode
+            if stat.S_ISDIR(mode):
+                continue
+            if not stat.S_ISREG(mode):
+                raise ValueError('Unsafe restored path')
+            if file!=manifest_path:
+                found[os.path.relpath(str(file),str(root)).replace(os.sep,'/')]=file
     if found.keys()!=listed.keys():
         raise ValueError('Restored files differ from the manifest')
     for name,p in found.items():
