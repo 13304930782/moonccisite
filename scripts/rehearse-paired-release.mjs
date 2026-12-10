@@ -24,7 +24,6 @@ async function loader(path){
   if(pathname==='/publishing/config')return {enabled:true};
   if(pathname==='/subscriptions/status')return {available:false};
   if(pathname==='/posts'&&!searchParams.has('format'))return [];
-  if(pathname==='/projects')return [];
   return pageData;
 }
 
@@ -50,7 +49,7 @@ const server=createServer(async(req,res)=>{
       res.end('fixture path not found');
     }
   }catch(error){
-    console.error('Paired fixture error:',error.message);
+    console.error('Paired fixture error:',error.stack||error.message);
     res.statusCode=500;
     res.end('fixture rendering failed');
   }

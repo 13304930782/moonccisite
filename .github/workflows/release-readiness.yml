@@ -136,6 +136,7 @@ jobs:
           command -v flock
           bash -n scripts/deploy-offline-frontend.sh
           python scripts/test-offline-release.py -v
+          python scripts/ops/test_ops.py -v
   paired-linux:
     name: Linux paired application archive
     runs-on: ubuntu-24.04
