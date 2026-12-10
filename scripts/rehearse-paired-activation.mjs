@@ -40,7 +40,18 @@ for (const [file, from, to] of changes) {
 await writeFile(join(baseline, 'SHA256SUMS'), baselineHashes);
 
 let staticRoot = baseline;
+const backendPaths = new Map([
+  ['/', '/'], ['/articles', '/articles'], ['/en/articles', '/en/articles'],
+  ['/api/health', '/api/health'], ['/api/auth/me', '/api/auth/me'],
+  ['/api/admin/users', '/api/admin/users?page=1&pageSize=1'],
+  ['/api/posts', '/api/posts?format=paged&page=1&pageSize=1'],
+]);
 const gateway = createServer(async (req, res) => {
+  if (req.method !== 'GET') {
+    res.statusCode = 405;
+    res.end();
+    return;
+  }
   const path = new URL(req.url, apiOrigin).pathname;
   if (path === '/index.html' || /^\/assets\/[a-zA-Z0-9_./-]+\.(js|css)$/.test(path)) {
     try {
@@ -54,7 +65,13 @@ const gateway = createServer(async (req, res) => {
     }
     return;
   }
-  const upstream = request(new URL(req.url, apiOrigin), reply => {
+  const upstreamPath = backendPaths.get(path);
+  if (!upstreamPath) {
+    res.statusCode = 404;
+    res.end();
+    return;
+  }
+  const upstream = request({ hostname: '127.0.0.1', port: apiPort, path: upstreamPath }, reply => {
     res.writeHead(reply.statusCode, reply.headers);
     reply.pipe(res);
   });
@@ -131,6 +148,7 @@ try {
   await once(gateway, 'listening');
   const origin = 'http://127.0.0.1:' + gateway.address().port;
   await switchTo(baseline);
+  assert.equal((await fetch(origin + '/api/not-in-the-rehearsal')).status, 404);
   await healthy(origin, baseline);
   await switchTo(candidate);
   staticRoot = baseline;
