@@ -173,3 +173,35 @@ jobs:
             ${{ runner.temp }}/mooncci-paired-*.tar.gz
             ${{ runner.temp }}/mooncci-paired-*.tar.gz.sha256
           if-no-files-found: error
+  production-package:
+    name: Node 24.24.0 limited production package
+    needs: [mysql57, linux-offline, paired-linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+            scripts/document-runtime/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix server --omit=dev
+      - run: npm ci --prefix scripts/document-runtime --omit=dev
+      - run: npm run build && npm run check:bundle
+      - name: Build the manifest-scoped archive for this exact commit
+        shell: bash
+        run: python scripts/build-audit-production-release.py "$RUNNER_TEMP/mooncci-production-${GITHUB_SHA:0:12}.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-production-release
+          path: |
+            ${{ runner.temp }}/mooncci-production-*.tar.gz
+            ${{ runner.temp }}/mooncci-production-*.tar.gz.sha256
+          if-no-files-found: error
