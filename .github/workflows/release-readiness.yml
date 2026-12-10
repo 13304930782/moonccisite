@@ -1,0 +1,131 @@
+name: Release readiness
+on:
+  push:
+    branches: [codex/full-site-audit-20261209]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mysql57:
+    name: Production MySQL 5.7.40 compatibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      TEST_DB_PORT: '33079'
+      DB_HOST: '127.0.0.1'
+      DB_PORT: '33079'
+      DB_USER: root
+      DB_PASSWORD: ''
+      DB_NAME: mooncci_qa_audit_v2
+      JWT_SECRET: integration-fixture-only-32-characters
+      MAIL_ENABLED: 'false'
+      NEWSLETTER_DELIVERY_ENABLED: 'false'
+      GITHUB_SYNC_ENABLED: 'false'
+      ELECTRICITY_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.20.0'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --prefix server
+      - name: Start isolated MySQL 5.7.40 on loopback
+        id: mysql
+        shell: bash
+        run: |
+          docker run -d --name mooncci-audit-db -p 127.0.0.1:33079:3306 \
+            -e MYSQL_ALLOW_EMPTY_PASSWORD=1 -e MYSQL_ROOT_HOST=% -e TZ=Asia/Shanghai \
+            mysql:5.7.40@sha256:bd0fb5a175fc225ce9c2c4357c0f532bda1413e0b8555a157770f92daa5a89e0 \
+            --character-set-server=utf8mb4 --collation-server=utf8mb4_general_ci \
+            --sql-mode=STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION --innodb-strict-mode=ON \
+            --transaction-isolation=REPEATABLE-READ --lower-case-table-names=0 \
+            --max-allowed-packet=1073741824 --log-bin=mysql-bin --binlog-format=MIXED
+          for attempt in {1..90}; do
+            if node -e "require('./server/node_modules/mysql2/promise').createConnection({host:'127.0.0.1',port:33079,user:'root'}).then(c=>c.end()).catch(()=>process.exitCode=1)"; then
+              docker exec mooncci-audit-db mysql -NB -e 'SELECT @@version, @@sql_mode, @@collation_server, @@tx_isolation, @@lower_case_table_names, @@time_zone'
+              break
+            fi
+            if [ "$attempt" = 90 ]; then docker logs mooncci-audit-db; exit 1; fi
+            sleep 2
+          done
+      - name: Schema and full integration suite
+        shell: bash
+        run: |
+          node server/scripts/test-integration.js --prepare-only
+          for gate in ACCOUNT ANALYTICS ARTICLE_LIKES_MIGRATION AUTH BILINGUAL BOOKMARK COMPANION CONFLICT CONTENT COVER_CROP DAILY_QUESTION DRAFT ENGAGEMENT GUIDANCE IMAGE MAIL_CHANNELS MEDIA OPERATIONS PROJECT_ICON PUBLISHING READER_MIGRATION REVISION RUNTIME SITE_SETTINGS SLUG SOCIAL SUBSCRIPTION SUMMARY; do
+            if [ "$gate" = ARTICLE_LIKES_MIGRATION ]; then
+              export ARTICLE_LIKES_MIGRATION_TEST=true
+            else
+              export "${gate}_INTEGRATION=true"
+            fi
+          done
+          mapfile -t files < <(git ls-files 'server/test/*.integration.test.js' 'server/test/subscriptionFeedback.test.js' 'server/test/mailChannels.test.js' 'server/test/newsletterSummaryMigration.test.js')
+          cases=()
+          for file in "${files[@]}"; do
+            case "$file" in
+              *electricityHistorySync.integration.test.js|*electricityRooms.integration.test.js|*electricityRss.integration.test.js) continue ;;
+            esac
+            cases+=("$file")
+          done
+          node --test --test-reporter=tap --test-concurrency=1 "${cases[@]}" | tee "$RUNNER_TEMP/mysql57.tap"
+          grep -qx '# skipped 0' "$RUNNER_TEMP/mysql57.tap"
+          DB_NAME=mooncci_electricity_rss_qa ELECTRICITY_RSS_INTEGRATION=true ELECTRICITY_HISTORY_INTEGRATION=true \
+            node --test --test-reporter=tap --test-concurrency=1 server/test/electricityRss.integration.test.js server/test/electricityHistorySync.integration.test.js | tee "$RUNNER_TEMP/electricity57.tap"
+          grep -qx '# skipped 0' "$RUNNER_TEMP/electricity57.tap"
+          DB_NAME=mooncci_electricity_rooms_qa ELECTRICITY_ROOMS_INTEGRATION=true \
+            node --test server/test/electricityRooms.integration.test.js
+      - name: Restore synthetic backup into a separate schema
+        if: ${{ !cancelled() && steps.mysql.outcome == 'success' }}
+        shell: bash
+        run: |
+          tag=mooncci_release_fixture
+          docker exec -i mooncci-audit-db mysql <<'SQL'
+          CREATE DATABASE mooncci_release_fixture CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+          CREATE DATABASE mooncci_release_restored CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+          USE mooncci_release_fixture;
+          CREATE TABLE release_fixture (id INT PRIMARY KEY, body VARBINARY(100) NOT NULL, metadata JSON NOT NULL) ENGINE=InnoDB;
+          INSERT INTO release_fixture VALUES (1,UNHEX('010000FF'),JSON_OBJECT('state','published'));
+          CREATE VIEW release_visible AS SELECT id, body FROM release_fixture;
+          SQL
+          dump="$RUNNER_TEMP/mysql57-fixture.sql"
+          docker exec mooncci-audit-db mysqldump --single-transaction --skip-lock-tables --no-tablespaces --set-gtid-purged=OFF --hex-blob --routines --events --triggers "$tag" > "$dump"
+          test -s "$dump"
+          docker exec -i mooncci-audit-db mysql mooncci_release_restored < "$dump"
+          before=$(docker exec mooncci-audit-db mysql -NB "$tag" -e 'SELECT id,HEX(body),metadata FROM release_fixture ORDER BY id')
+          after=$(docker exec mooncci-audit-db mysql -NB mooncci_release_restored -e 'SELECT id,HEX(body),metadata FROM release_fixture ORDER BY id')
+          test -n "$before"
+          test "$before" = "$after"
+          test "$(docker exec mooncci-audit-db mysql -NB mooncci_release_restored -e 'SELECT HEX(body) FROM release_visible WHERE id=1')" = 010000FF
+      - name: Preserve synthetic integration reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mysql57-integration-reports
+          path: |
+            ${{ runner.temp }}/mysql57.tap
+            ${{ runner.temp }}/electricity57.tap
+          if-no-files-found: ignore
+  linux-offline:
+    name: Linux offline release and rollback
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.20.0'
+      - name: Exercise deployed bytes and recovery on Linux
+        shell: bash
+        run: |
+          command -v rsync
+          command -v flock
+          bash -n scripts/deploy-offline-frontend.sh
+          python -m unittest discover -s scripts -p test-offline-release.py -v
