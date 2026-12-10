@@ -45,3 +45,16 @@ test('login returns to current guarded pages and localized discussions',()=>{
   assert.equal(backend.loginDestination(route),'');
  }
 });
+
+test('canonical return paths and fallbacks fit the OAuth state columns',()=>{
+ const backend=require('../server/src/lib/loginDestination');
+ const prefix='/en/article/';
+ const exact=prefix+'a'.repeat(200-prefix.length);
+ const encoded=prefix+'%E4%B8%AD'.repeat(22);
+ for (const check of [loginDestination,backend.loginDestination]) {
+  assert.equal(check(exact),exact);
+  assert.equal(check(exact+'#comments'),exact);
+  assert.equal(check(exact+'a'),'');
+  assert.equal(check(encoded),'');
+ }
+});

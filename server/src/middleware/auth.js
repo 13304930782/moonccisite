@@ -48,7 +48,7 @@ function getAuthTokenFromRequest(req) {
   return parseCookies(req)[AUTH_COOKIE_NAME] || null;
 }
 
-async function getUserFromRequest(req, connection) {
+async function getUserFromRequest(req, connection, { lockUser = false } = {}) {
   const token = getAuthTokenFromRequest(req);
   if (!token) return null;
 
@@ -59,7 +59,7 @@ async function getUserFromRequest(req, connection) {
      WHERE id=?
        AND NOT EXISTS (SELECT 1 FROM auth_revocations WHERE token_hash=?)
        AND NOT EXISTS (SELECT 1 FROM auth_invalidations WHERE user_id=users.id AND invalid_before>=?)
-     LIMIT 1`,
+     LIMIT 1${lockUser ? ' FOR UPDATE' : ''}`,
     [payload.id, crypto.createHash('sha256').update(token).digest('hex'), payload.sessionStartedAt || Number(payload.iat || 0) * 1000]
   );
 

@@ -1,4 +1,5 @@
 const db = require('../db');
+const rateLimit = require('express-rate-limit');
 const { authRequired, isEditorLike } = require('../middleware/auth');
 
 const router = require('../lib/asyncRouter')();
@@ -20,7 +21,14 @@ router.get('/me', async (req, res) => {
   res.json(rows[0] || null);
 });
 
-router.post('/', async (req, res) => {
+router.post('/', rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 6,
+  keyGenerator: req => String(req.user.id),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: '请求过于频繁，请稍后再试。' },
+}), async (req, res) => {
   const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
   if (!reason) return res.status(400).json({ message: '请填写申请理由' });
   if (Buffer.byteLength(reason, 'utf8') > 65535) {

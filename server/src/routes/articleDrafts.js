@@ -13,14 +13,16 @@ const {payload,validateDraftSlug}=require('../lib/articlePublishing');
 const {withCoverCrop}=require('../lib/articleCoverCrop');
 function present(row){const value=withCoverCrop(typeof row.payload==='string'?JSON.parse(row.payload):row.payload);return {...row,...(row.post_slug!==undefined?{post_slug:displayArticleSlug(row.post_slug)}:{}),payload:{...value,slug:displayArticleSlug(value.slug)}};}
 const run=fn=>async(req,res,next)=>{try{if(req.params.id&&req.body?.locale!==undefined){const expected=translations.locale(req.body.locale);const current=await get(db,req.params.id,req.user);if(current.locale!==expected)throw error('Draft language does not match.',409);}await fn(req,res);}catch(e){e=articleSlugWriteError(e);if(e.code==='ER_DUP_ENTRY')return res.status(409).json({message:'链接别名或草稿已存在，请重新加载后重试。'});if(e.status)return res.status(e.status).json({message:e.message});next(e);}};
-async function transaction(req, fn) {
+async function transaction(req, fn, { requireAdmin = false } = {}) {
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
-    const user = await getUserFromRequest(req, connection);
+    // Match the publishing workflow's user-before-draft lock order.
+    const user = await getUserFromRequest(req, connection, { lockUser: true });
     if (!user || user.status !== 'active' || (!workflow.enabled() && !['owner', 'admin', 'editor'].includes(user.role))) {
       throw error('请重新登录。', 401);
     }
+    if (requireAdmin && !isAdminLike(user)) throw error('仅管理员可以审核或发布。', 403);
     const result = await fn(connection, user);
     await connection.commit();
     return result;
@@ -119,10 +121,10 @@ router.post('/:id/publish',(req,res,next)=>workflow.enabled()?adminOnly(req,res,
     if(revisions.hash(prepared)!==revisions.hash(d.payload))await c.query('UPDATE article_drafts SET payload=? WHERE id=?',[JSON.stringify(prepared),d.id]);
     d.payload=prepared;
     await require('../lib/articlePublishing').publish(c,d,user);if(workflow.enabled())await c.query("UPDATE article_workflows SET state='published',reason='',scheduled_at=NULL WHERE draft_id=?",[d.id]);return get(c,d.id,user);
-  }));
+  }, { requireAdmin: workflow.enabled() }));
 }));
 router.post('/:id/withdraw',(req,res,next)=>workflow.enabled()?adminOnly(req,res,next):next(),run(async(req,res)=>{
-  res.json(await transaction(req,async(c,user)=>{const d=await get(c,req.params.id,user,true);if(workflow.enabled())await workflow.assertEditable(c,d);if(d.version!==req.body.version||!d.post_id)throw error('请刷新文章后重试。',409);const [[p]]=await c.query('SELECT * FROM posts WHERE id=? FOR UPDATE',[d.post_id]);if(!p||!allowed(user,p)||(d.locale!=='en'&&p.version!==d.base_version))throw error('文章已变化，请刷新。',409);if(d.locale==='en'){const t=await translations.published(c,p,true);if(!t.version||t.status!=='published')throw error('English translation is not published.',409);if(t.version!==(d.base_version??0))throw error('Translation changed.',409);await c.query("UPDATE post_translations SET status='draft',version=version+1,updated_at=NOW(3) WHERE post_id=? AND locale='en'",[p.id]);p.version=t.version;}else await c.query('UPDATE posts SET status="draft",version=version+1 WHERE id=?',[p.id]);await c.query('UPDATE article_drafts SET base_version=?,version=version+1,dirty=1,published_version=NULL WHERE id=?',[p.version+1,d.id]);return get(c,d.id,user);}));
+  res.json(await transaction(req,async(c,user)=>{const d=await get(c,req.params.id,user,true);if(workflow.enabled())await workflow.assertEditable(c,d);if(d.version!==req.body.version||!d.post_id)throw error('请刷新文章后重试。',409);const [[p]]=await c.query('SELECT * FROM posts WHERE id=? FOR UPDATE',[d.post_id]);if(!p||!allowed(user,p)||(d.locale!=='en'&&p.version!==d.base_version))throw error('文章已变化，请刷新。',409);if(d.locale==='en'){const t=await translations.published(c,p,true);if(!t.version||t.status!=='published')throw error('English translation is not published.',409);if(t.version!==(d.base_version??0))throw error('Translation changed.',409);await c.query("UPDATE post_translations SET status='draft',version=version+1,updated_at=NOW(3) WHERE post_id=? AND locale='en'",[p.id]);p.version=t.version;}else await c.query('UPDATE posts SET status="draft",version=version+1 WHERE id=?',[p.id]);await c.query('UPDATE article_drafts SET base_version=?,version=version+1,dirty=1,published_version=NULL WHERE id=?',[p.version+1,d.id]);return get(c,d.id,user);}, { requireAdmin: workflow.enabled() }));
 }));
 router.delete('/:id',run(async(req,res)=>{
   await transaction(req,async(c,user)=>{const d=await get(c,req.params.id,user,true);if(workflow.enabled())await workflow.assertEditable(c,d);if(d.version!==req.body.version)throw error('草稿已变化，请刷新。',409);if(workflow.enabled()&&d.post_id){

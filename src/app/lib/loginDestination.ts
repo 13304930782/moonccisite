@@ -2,14 +2,14 @@ import rules from '../../../server/src/lib/loginDestinationRules.json';
 export function loginDestination(value: string | null): string {
   if (typeof value !== 'string' || !value || value.length > 1000 || !value.startsWith('/') || value.startsWith('//') || /[\\\u0000-\u0020]/.test(value)) return '';
   const url = new URL(value, 'https://local.invalid');
-  if (url.origin !== 'https://local.invalid' || !new RegExp(rules.path).test(url.pathname)) return '';
+  if (url.origin !== 'https://local.invalid' || url.pathname.length > rules.maxLength || !new RegExp(rules.path).test(url.pathname)) return '';
   const query = new URLSearchParams();
   for (const [key, pattern] of Object.entries(rules.query)) {
     const v = url.searchParams.get(key);
     if (v && new RegExp(pattern).test(v)) query.set(key, v);
   }
   const result = url.pathname + (query.size ? '?' + query.toString() : '') + (new RegExp(rules.hash).test(url.hash) ? url.hash : '');
-  return result.length <= 200 ? result : url.pathname;
+  return result.length <= rules.maxLength ? result : url.pathname;
 }
 export function authLink(path: string, destination: string): string {
   const safe=loginDestination(destination);

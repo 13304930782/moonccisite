@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 test('article drafts isolate public content, enforce versions and publish idempotently',{skip:process.env.DRAFT_INTEGRATION!=='true'},async t=>{
  const name=`mooncci_qa_drafts_${process.pid}`;
  // A transactional draft recheck must reuse the available connection.
- Object.assign(process.env,{DB_HOST:'127.0.0.1',DB_PORT:process.env.TEST_DB_PORT||'33079',DB_USER:'root',DB_PASSWORD:'',DB_NAME:name,DB_CONNECTION_LIMIT:'1',JWT_SECRET:'draft-test-secret-only-more-than-32-chars',SITE_URL:'https://mooncci.site',CSRF_TRUSTED_ORIGINS:'https://mooncci.site'});
+ Object.assign(process.env,{DB_HOST:'127.0.0.1',DB_PORT:process.env.TEST_DB_PORT||'33079',DB_USER:'root',DB_PASSWORD:'',DB_NAME:name,DB_CONNECTION_LIMIT:'1',JWT_SECRET:'draft-test-secret-only-more-than-32-chars',SITE_URL:'https://mooncci.site',CSRF_TRUSTED_ORIGINS:'https://mooncci.site',PUBLISHING_ENABLED:'false'});
  const setup=await require('mysql2/promise').createConnection({host:'127.0.0.1',port:Number(process.env.DB_PORT),user:'root',multipleStatements:true});
  await setup.query(`CREATE DATABASE ${name} CHARACTER SET utf8mb4`);await setup.query(`USE ${name}`);await setup.query(fs.readFileSync(path.join(__dirname,'../database/schema.sql'),'utf8'));await setup.query(fs.readFileSync(path.join(__dirname,'../database/migrations/202609090002_auth_revocation.sql'),'utf8'));
  await setup.query('ALTER TABLE posts DROP COLUMN `aside`');await setup.query(fs.readFileSync(path.join(__dirname,'../database/migrations/202611120002_post_aside.sql'),'utf8'));
@@ -16,6 +16,24 @@ test('article drafts isolate public content, enforce versions and publish idempo
  const token=id=>`mooncci_token=${jwt.sign({id,sessionStartedAt:Date.now()},process.env.JWT_SECRET)}`;const cookie=token(owner.insertId);
  const server=require('../src/index').listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));t.after(async()=>{await new Promise(r=>server.close(r));await db.end();await require('../src/platformDb').end();await setup.query(`DROP DATABASE ${name}`);await setup.end();});
  const req=(url,method='GET',body,auth=cookie)=>fetch(`http://127.0.0.1:${server.address().port}/api${url}`,{method,signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest',Origin:'https://mooncci.site',Cookie:auth},...(body?{body:JSON.stringify(body)}:{})});
+ async function checkDemotedAdmin(draft, action) {
+  await db.query("UPDATE users SET role='admin' WHERE id=?", [owner.insertId]);
+  process.env.PUBLISHING_ENABLED = 'true';
+  const getConnection = db.getConnection.bind(db);
+  const hook = t.mock.method(db, 'getConnection', async () => {
+   await setup.query("UPDATE users SET role='user' WHERE id=?", [owner.insertId]);
+   return getConnection();
+  });
+  try {
+   const result = await req(`/article-drafts/${draft.id}/${action}`, 'POST', {version: draft.version});
+   assert.equal(result.status, 403, await result.text());
+   assert.equal(hook.mock.callCount(), 1, 'authorization should reach the transaction before denying');
+  } finally {
+   hook.mock.restore();
+   process.env.PUBLISHING_ENABLED = 'false';
+   await db.query("UPDATE users SET role='editor' WHERE id=?", [owner.insertId]);
+  }
+ }
  // Taxonomy lists and their counts must use whole tags, including literal wildcard characters.
  for(const [slug,tags] of [['tag-match',['React','CSS_100%']],['tag-related',['React Native','CSSA1000']],['tag-scalar','React'],['tag-mixed',[23,'CSS']]]) {
   await db.query("INSERT INTO posts(title,slug,content,status,author_id,tags) VALUES (?,?,?,'published',?,?)",[slug,slug,'Fixture',owner.insertId,JSON.stringify(tags)]);
@@ -63,7 +81,11 @@ test('article drafts isolate public content, enforce versions and publish idempo
  d=await (await req(`/article-drafts/${id}/publish`,'POST',{version:d.version})).json();assert.equal((await (await req(`/posts/${d.post_id}`,'GET',null,'')).json()).aside,'这是旁白');
  const replay=await (await req(`/article-drafts/${id}/publish`,'POST',{version:d.version})).json();assert.equal(replay.post_id,d.post_id);assert.equal(replay.replayed,true);
  d=await (await req(`/article-drafts/${id}`,'PUT',{version:d.version,payload:{...d.payload,content:'Unpublished revision',aside:'   '}})).json();assert.equal(d.payload.aside,null);assert.equal((await (await req(`/posts/${d.post_id}`,'GET',null,'')).json()).content,'Legacy edit');
+ await checkDemotedAdmin(d, 'publish');
+ assert.equal((await (await req(`/posts/${d.post_id}`,'GET',null,'')).json()).content,'Legacy edit');
  d=await (await req(`/article-drafts/${id}/publish`,'POST',{version:d.version})).json();const updated=await(await req(`/posts/${d.post_id}`)).json();assert.equal(updated.content,'Unpublished revision');assert.equal(updated.aside,null);assert.equal(updated.published_at,published.published_at);
+ await checkDemotedAdmin(d, 'withdraw');
+ assert.equal((await req(`/posts/${d.post_id}`,'GET',null,'')).status,200);
  d=await(await req(`/article-drafts/${id}/withdraw`,'POST',{version:d.version})).json();assert.equal((await req(`/posts/${d.post_id}`,'GET',null,'')).status,404);
  await db.query('UPDATE posts SET version=version+1 WHERE id=?',[d.post_id]);assert.equal((await req(`/article-drafts/${id}/publish`,'POST',{version:d.version})).status,409);
  assert.equal((await req(`/article-drafts/${id}`,'DELETE',{version:d.version})).status,200);assert.equal((await req(`/posts/${d.post_id}`)).status,200);

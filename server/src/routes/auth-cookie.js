@@ -5,7 +5,7 @@ const rateLimit = require('express-rate-limit');
 const db = require('../db');
 const { authRequired, getAuthTokenFromRequest, getUserFromRequest } = require('../middleware/auth');
 const { sendMail, getMailConfig } = require('../lib/mailer');
-const { issuePasswordReset } = require('../lib/accountSettings');
+const { issueResetToken, resetTokenDigest } = require('../lib/accountSettings');
 
 const router = require('../lib/asyncRouter')();
 router.use((_req, res, next) => {
@@ -245,7 +245,7 @@ router.post('/forgot-password', authRateLimit({ name: 'forgot-password', windowM
       return res.json({ message: GENERIC_RESET_MESSAGE });
     }
 
-    rawToken = await issuePasswordReset(user);
+    rawToken = await issueResetToken(user);
 
     const config = await getMailConfig();
     const siteUrl = safeSiteUrl(config.site_url || process.env.SITE_URL);
@@ -264,7 +264,7 @@ router.post('/forgot-password', authRateLimit({ name: 'forgot-password', windowM
     logAuthError('forgot-password', err);
     if (rawToken) {
       try {
-        await db.query('DELETE FROM password_resets WHERE token_hash=? AND used_at IS NULL', [sha256(rawToken)]);
+        await db.query('DELETE FROM password_resets WHERE token_hash=? AND used_at IS NULL', [resetTokenDigest(rawToken)]);
       } catch (cleanupError) {
         logAuthError('forgot-password-cleanup', cleanupError);
       }
@@ -284,8 +284,8 @@ router.post('/reset-password', authRateLimit({ name: 'reset-password', windowMs:
     const passwordError = validatePassword(password);
     if (passwordError) return res.status(400).json({ message: passwordError });
     const invalidReset = { message: '重置链接无效或已过期，请重新获取。' };
-    if (!/^[a-f0-9]{64}$/.test(token)) return res.status(400).json(invalidReset);
-    const tokenHash = sha256(token);
+    const tokenHash = resetTokenDigest(token);
+    if (!tokenHash) return res.status(400).json(invalidReset);
     const [candidates] = await db.query(
       'SELECT user_id FROM password_resets WHERE token_hash=? AND used_at IS NULL AND expires_at>NOW()',
       [tokenHash]

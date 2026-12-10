@@ -47,17 +47,19 @@ jobs:
             --transaction-isolation=REPEATABLE-READ --lower-case-table-names=0 \
             --max-allowed-packet=1073741824 --log-bin=mysql-bin --binlog-format=MIXED
           for attempt in {1..90}; do
-            if node -e "require('./server/node_modules/mysql2/promise').createConnection({host:'127.0.0.1',port:33079,user:'root'}).then(c=>c.end()).catch(()=>process.exitCode=1)"; then
+            if node -e "require('./server/node_modules/mysql2/promise').createConnection({host:'127.0.0.1',port:33079,user:'root',connectTimeout:1500}).then(c=>c.end()).catch(()=>process.exitCode=1)"; then
               docker exec mooncci-audit-db mysql -NB -e 'SELECT @@version, @@sql_mode, @@collation_server, @@tx_isolation, @@lower_case_table_names, @@time_zone'
               break
             fi
             if [ "$attempt" = 90 ]; then docker logs mooncci-audit-db; exit 1; fi
             sleep 2
           done
-      - name: Schema and full integration suite
+      - name: Prepare the current schema and migration ledger
+        id: prepare
+        run: node server/scripts/test-integration.js --prepare-only
+      - name: Full integration suite
         shell: bash
         run: |
-          node server/scripts/test-integration.js --prepare-only
           for gate in ACCOUNT ANALYTICS ARTICLE_LIKES_MIGRATION AUTH BILINGUAL BOOKMARK COMPANION CONFLICT CONTENT COVER_CROP DAILY_QUESTION DRAFT ENGAGEMENT GUIDANCE IMAGE MAIL_CHANNELS MEDIA OPERATIONS PROJECT_ICON PUBLISHING READER_MIGRATION REVISION RUNTIME SITE_SETTINGS SLUG SOCIAL SUBSCRIPTION SUMMARY; do
             if [ "$gate" = ARTICLE_LIKES_MIGRATION ]; then
               export ARTICLE_LIKES_MIGRATION_TEST=true
@@ -75,6 +77,10 @@ jobs:
           done
           node --test --test-reporter=tap --test-concurrency=1 "${cases[@]}" | tee "$RUNNER_TEMP/mysql57.tap"
           grep -qx '# skipped 0' "$RUNNER_TEMP/mysql57.tap"
+      - name: Electricity and private RSS on their dedicated fixtures
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        shell: bash
+        run: |
           DB_NAME=mooncci_electricity_rss_qa ELECTRICITY_RSS_INTEGRATION=true ELECTRICITY_HISTORY_INTEGRATION=true \
             node --test --test-reporter=tap --test-concurrency=1 server/test/electricityRss.integration.test.js server/test/electricityHistorySync.integration.test.js | tee "$RUNNER_TEMP/electricity57.tap"
           grep -qx '# skipped 0' "$RUNNER_TEMP/electricity57.tap"
@@ -101,6 +107,7 @@ jobs:
           after=$(docker exec mooncci-audit-db mysql -NB mooncci_release_restored -e 'SELECT id,HEX(body),metadata FROM release_fixture ORDER BY id')
           test -n "$before"
           test "$before" = "$after"
+          docker exec mooncci-audit-db mysql -NB "$tag" -e "UPDATE release_fixture SET body=UNHEX('AB') WHERE id=1"
           test "$(docker exec mooncci-audit-db mysql -NB mooncci_release_restored -e 'SELECT HEX(body) FROM release_visible WHERE id=1')" = 010000FF
       - name: Preserve synthetic integration reports
         if: always()
@@ -128,4 +135,38 @@ jobs:
           command -v rsync
           command -v flock
           bash -n scripts/deploy-offline-frontend.sh
-          python -m unittest discover -s scripts -p test-offline-release.py -v
+          python scripts/test-offline-release.py -v
+  paired-linux:
+    name: Linux paired application archive
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.20.0'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+            scripts/document-runtime/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix server --omit=dev
+      - run: npm ci --prefix scripts/document-runtime --omit=dev
+      - run: npm run build && npm run check:bundle
+      - name: Build, stage and verify the Linux application payload
+        shell: bash
+        run: |
+          archive="$RUNNER_TEMP/mooncci-paired-${GITHUB_SHA:0:12}.tar.gz"
+          python scripts/build-paired-audit-release.py build "$archive"
+          python scripts/build-paired-audit-release.py stage "$archive" "$RUNNER_TEMP/paired-stage"
+          node scripts/rehearse-paired-release.mjs "$RUNNER_TEMP/paired-stage"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-paired-release
+          path: |
+            ${{ runner.temp }}/mooncci-paired-*.tar.gz
+            ${{ runner.temp }}/mooncci-paired-*.tar.gz.sha256
+          if-no-files-found: error

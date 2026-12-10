@@ -30,6 +30,11 @@ test('phase two private data, durable events, mail gating and stale progress',{s
  assert.equal((await request('/applications','POST',{reason:'Already an editor'},'editor')).status,400);
  const submissions=await Promise.all([request('/applications','POST',{reason:'First application'}),request('/applications','POST',{reason:'Second application'})]);
  assert.deepEqual(submissions.map(r=>r.status).sort(),[200,400]);
+ for (let n=0;n<2;n++) assert.equal((await request('/applications','POST',{reason:'Already pending'})).status,400);
+ const limited=await request('/applications','POST',{reason:'Exceeds application budget'});
+ assert.equal(limited.status,429);
+ assert.ok(limited.headers.has('retry-after'));
+ assert.equal((await request('/applications','POST',{reason:'Separate account budget'},'editor')).status,400);
  const [[applications]]=await db.query("SELECT COUNT(*) n FROM editor_applications WHERE user_id=? AND status='pending'",[ids.user]);
  assert.equal(applications.n,1);
  const [post]=await db.query("INSERT INTO posts(title,slug,content,status,author_id) VALUES ('Reading','reading','## Heading\\nBody','published',?)",[ids.user]);const id=post.insertId;

@@ -2,6 +2,7 @@ import importlib.util
 import hashlib
 import os
 import shutil
+import stat
 import subprocess
 import tarfile
 import tempfile
@@ -148,6 +149,145 @@ class OfflineReleaseTests(unittest.TestCase):
         self.assertEqual((web / 'index.html').read_bytes(), b'rollback target')
         self.assertEqual((web / 'asset-manifest.json').read_bytes(), b'previous manifest')
         self.assertFalse((web / 'assets/app.js').exists())
+
+    @unittest.skipUnless(os.name != 'nt' and shutil.which('rsync'), 'Linux deployment test runs in CI')
+    def test_completed_rollback_rejects_drift_and_restores_files_and_directories(self):
+        package = self.root / 'package'
+        (self.root / 'dist/new/deep').mkdir(parents=True)
+        (self.root / 'dist/new/deep/asset.js').write_bytes(b'new nested asset')
+        with tarfile.open(self.presentation_bundle()['package']) as archive:
+            archive.extractall(package, filter='data')
+        web, runtime, backups = (self.root / name for name in ['web', 'runtime', 'backups'])
+        (web / 'assets').mkdir(parents=True)
+        runtime.mkdir()
+        web.chmod(0o751)
+        (web / 'assets').chmod(0o750)
+        (web / 'index.html').write_bytes(b'old index')
+        (web / 'assets/app.js').write_bytes(b'old app')
+        (web / 'assets/app.js').chmod(0o640)
+        (web / 'assets/old-hash.js').write_bytes(b'older immutable asset')
+        (web / 'asset-manifest.json').write_bytes(b'old manifest')
+        (runtime / 'styles.json').write_bytes(b'old presentation map')
+        (runtime / 'home.css').write_bytes(b'old homepage CSS')
+        env = {**os.environ, 'MOONCCI_WEB_ROOT': str(web), 'MOONCCI_BACKUP_ROOT': str(backups),
+               'MOONCCI_PRESENTATION_ROOT': str(runtime)}
+
+        def run(*args):
+            return subprocess.run(['bash', str(package / 'deploy.sh'), *map(str, args)],
+                                  env=env, capture_output=True, timeout=20,
+                                  preexec_fn=lambda: os.umask(0o077))
+
+        result = run()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        backup, = backups.glob('mooncci-offline.*')
+        self.assertEqual((web / 'index.html').read_bytes(), b'new page')
+        self.assertEqual(stat.S_IMODE(web.stat().st_mode), 0o751)
+        self.assertEqual(stat.S_IMODE((web / 'assets').stat().st_mode), 0o750)
+        self.assertEqual(stat.S_IMODE((web / 'new/deep').stat().st_mode), 0o755)
+        self.assertEqual(stat.S_IMODE((web / 'new/deep/asset.js').stat().st_mode), 0o644)
+        # A subsequent release may have exactly the same file hashes. Its journal is still distinct.
+        result = run()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        latest, = (set(backups.glob('mooncci-offline.*')) - {backup})
+        self.assertIn(b'Only the active release', run('--rollback', backup).stderr)
+        self.assertEqual(run('--rollback', latest).returncode, 0)
+
+        (web / 'assets/app.js').write_bytes(b'intervening change')
+        self.assertIn(b'Live file drift', run('--rollback', backup).stderr)
+        self.assertEqual((web / 'index.html').read_bytes(), b'new page')
+        self.assertEqual((web / 'assets/app.js').read_bytes(), b'intervening change')
+        (web / 'assets/app.js').write_bytes(b'new script')
+        (web / 'new/unrelated').write_bytes(b'unrelated')
+        self.assertIn(b'Unrelated files', run('--rollback', backup).stderr)
+        (web / 'new/unrelated').unlink()
+
+        restored = run('--rollback', backup)
+        self.assertEqual(restored.returncode, 0, restored.stderr)
+        self.assertEqual((web / 'index.html').read_bytes(), b'old index')
+        self.assertEqual((web / 'assets/app.js').read_bytes(), b'old app')
+        self.assertEqual(stat.S_IMODE((web / 'assets/app.js').stat().st_mode), 0o640)
+        self.assertEqual((web / 'asset-manifest.json').read_bytes(), b'old manifest')
+        self.assertEqual((runtime / 'styles.json').read_bytes(), b'old presentation map')
+        self.assertEqual((runtime / 'home.css').read_bytes(), b'old homepage CSS')
+        self.assertEqual((web / 'assets/old-hash.js').read_bytes(), b'older immutable asset')
+        self.assertFalse((web / 'new').exists())
+        self.assertEqual(stat.S_IMODE(web.stat().st_mode), 0o751)
+        self.assertEqual(stat.S_IMODE((web / 'assets').stat().st_mode), 0o750)
+
+    @unittest.skipUnless(os.name != 'nt' and shutil.which('rsync'), 'Linux deployment test runs in CI')
+    def test_manifest_and_destination_checks_precede_served_file_writes(self):
+        package = self.root / 'package'
+        with tarfile.open(self.result['package']) as archive:
+            archive.extractall(package, filter='data')
+        web = self.root / 'web'
+        web.mkdir()
+        (web / 'index.html').write_bytes(b'original')
+        outside = self.root / 'other'
+        outside.mkdir()
+        (outside / 'app.js').write_bytes(b'unrelated')
+        env = {**os.environ, 'MOONCCI_WEB_ROOT': str(web),
+               'MOONCCI_BACKUP_ROOT': str(self.root / 'backups')}
+
+        def run():
+            result = subprocess.run(['bash', str(package / 'deploy.sh')], env=env,
+                                    capture_output=True, timeout=20)
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertEqual((web / 'index.html').read_bytes(), b'original')
+            self.assertEqual((outside / 'app.js').read_bytes(), b'unrelated')
+            return result.stderr
+
+        extra = package / 'dist/extra.js'
+        extra.write_bytes(b'extra')
+        self.assertIn(b'Unpacked files differ', run())
+        extra.unlink()
+        extra.symlink_to(outside / 'app.js')
+        self.assertIn(b'Unexpected symlink', run())
+        extra.unlink()
+        checksums = package / 'SHA256SUMS'
+        unchanged = checksums.read_bytes()
+        checksums.write_bytes(unchanged + unchanged.splitlines(keepends=True)[0])
+        self.assertIn(b'Duplicate checksum', run())
+        checksums.write_bytes(unchanged)
+        (web / 'assets').symlink_to(outside, target_is_directory=True)
+        self.assertIn(b'Symlink destination parent', run())
+
+    @unittest.skipUnless(os.name != 'nt' and shutil.which('rsync'), 'Linux deployment test runs in CI')
+    def test_partial_copy_uses_real_rollback_and_cleans_created_directories(self):
+        (self.root / 'dist/new/deep').mkdir(parents=True)
+        (self.root / 'dist/new/deep/asset.js').write_bytes(b'new nested asset')
+        package = self.root / 'package'
+        result = release.make_bundle(self.root, 'b' * 40)
+        with tarfile.open(result['package']) as archive:
+            archive.extractall(package, filter='data')
+        web, binaries, backups = (self.root / name for name in ['web', 'bin', 'backups'])
+        web.mkdir()
+        web.chmod(0o751)
+        binaries.mkdir()
+        (web / 'index.html').write_bytes(b'old index')
+        (web / 'asset-manifest.json').write_bytes(b'old manifest')
+        shutil.copyfile(web / 'index.html', web / 'unrelated.html')
+        (binaries / 'rsync').write_text(
+            '#!/bin/sh\nset -eu\n'
+            f'"{shutil.which("rsync")}" "$@"\n'
+            'test -f "$MOONCCI_WEB_ROOT/new/deep/asset.js"\n'
+            'printf corrupt > "$MOONCCI_WEB_ROOT/asset-manifest.json"\n'
+            'exit 23\n'
+        )
+        (binaries / 'rsync').chmod(0o755)
+        result = subprocess.run(
+            ['bash', str(package / 'deploy.sh')],
+            env={**os.environ, 'MOONCCI_WEB_ROOT': str(web), 'MOONCCI_BACKUP_ROOT': str(backups),
+                 'PATH': str(binaries) + ':' + os.environ['PATH']},
+            capture_output=True, timeout=20, preexec_fn=lambda: os.umask(0o077))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b'Rollback verified', result.stdout)
+        self.assertIn(b'returned non-zero exit status 23', result.stderr)
+        self.assertEqual(set(p.name for p in web.iterdir()),
+                         {'index.html', 'asset-manifest.json', 'unrelated.html'})
+        self.assertEqual((web / 'index.html').read_bytes(), b'old index')
+        self.assertEqual((web / 'unrelated.html').read_bytes(), b'old index')
+        self.assertEqual((web / 'asset-manifest.json').read_bytes(), b'old manifest')
+        self.assertEqual(stat.S_IMODE(web.stat().st_mode), 0o751)
 
     @unittest.skipUnless(os.name != 'nt' and shutil.which('rsync'), 'Linux deployment test runs in CI')
     def test_scoped_backend_rollback_reports_recovery_failures(self):
