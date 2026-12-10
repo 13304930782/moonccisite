@@ -18,11 +18,13 @@ const template=await readFile(join(root,'dist/index.html'),'utf8');
 const pageData={items:[],total:0,page:1,pageSize:12};
 
 async function loader(path){
-  const pathname=new URL(path,'http://fixture').pathname;
+  const {pathname,searchParams}=new URL(path,'http://fixture');
   if(pathname==='/settings/site')return {brand:{site_title:'Paired fixture'},hero:{},footer:{}};
   if(pathname==='/now')return {content:''};
   if(pathname==='/publishing/config')return {enabled:true};
   if(pathname==='/subscriptions/status')return {available:false};
+  if(pathname==='/posts'&&!searchParams.has('format'))return [];
+  if(pathname==='/projects')return [];
   return pageData;
 }
 
@@ -47,7 +49,8 @@ const server=createServer(async(req,res)=>{
       res.statusCode=404;
       res.end('fixture path not found');
     }
-  }catch{
+  }catch(error){
+    console.error('Paired fixture error:',error.message);
     res.statusCode=500;
     res.end('fixture rendering failed');
   }

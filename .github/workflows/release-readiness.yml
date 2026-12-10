@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   mysql57:
@@ -163,6 +163,11 @@ jobs:
           python scripts/build-paired-audit-release.py build "$archive"
           python scripts/build-paired-audit-release.py stage "$archive" "$RUNNER_TEMP/paired-stage"
           node scripts/rehearse-paired-release.mjs "$RUNNER_TEMP/paired-stage"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Recheck the same Linux payload under the security runtime
+        run: node scripts/rehearse-paired-release.mjs "$RUNNER_TEMP/paired-stage"
       - uses: actions/upload-artifact@v4
         with:
           name: linux-paired-release
