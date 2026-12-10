@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BASE = '89db27b65dcf6e8918e48061f7196c657b6bcf7a'
 BACKEND_PACKAGES = ('node_modules/nodemailer', 'node_modules/ws')
 RENDERER_PACKAGES = ('node_modules/ws',)
-STATIC_FILES = ('index.html', 'asset-manifest.json', 'mail/config-v1.1.xml')
+STATIC_FILES = ('index.html', 'asset-manifest.json', 'mail/config-v1.1.xml', 'sitemap-index.xml')
 
 
 def require(condition, message):
