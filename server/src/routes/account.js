@@ -26,7 +26,7 @@ async function target(connection, req, lock = false) {
   const id = targetId(req);
   if (!Number.isSafeInteger(id) || id <= 0) throw fail('用户编号无效。');
   const actor = await profile(connection, req.user.id, lock);
-  if (lock && !await getUserFromRequest(req)) throw fail('登录状态已失效，请重新登录。', 401);
+  if (lock && !await getUserFromRequest(req, connection)) throw fail('登录状态已失效，请重新登录。', 401);
   const user = id === actor.id ? actor : await profile(connection, id, lock);
   if (actor.status !== 'active' || actor.deleted_at) throw fail('登录状态已失效。', 401);
   if (req.params.id && !canManage(actor, user)) throw fail('没有修改此账号的权限。', 403);

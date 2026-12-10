@@ -5,6 +5,9 @@ const { createRouter } = require('../src/routes/mailSetup');
 const valid = "Ada.O'Neil&work+tag@MOONCCI.SITE";
 test('validation preserves local-part, accepts safe XML special chars, rejects invalid input', () => {
   assert.equal(validateEmail(valid), "Ada.O'Neil&work+tag@mooncci.site");
+  assert.equal(validateEmail("Ada.O'Neil&work+tag@MOOONCCI.CN"), "Ada.O'Neil&work+tag@moooncci.cn");
+  assert.match(mobileconfig("Ada@moooncci.cn"), /<string>Ada@moooncci\.cn<\/string>/);
+  assert.equal(validateEmail("a@moooncci.cn.evil"), null);
   for (const value of [null, {}, '', 'x@gmail.com', 'a@mooncci.site.evil', 'x@@mooncci.site', '.x@mooncci.site', 'x..y@mooncci.site', 'x.@mooncci.site', ' x@mooncci.site', 'x@mooncci.site\n', 'x\0@mooncci.site', 'x\x7f@mooncci.site', 'x'.repeat(65)+'@mooncci.site', '<key>Injected</key>@mooncci.site', '"x"@mooncci.site']) assert.equal(validateEmail(value), null, String(value));
 });
 test('Apple profile parses with typed official payload, actual account, UUIDs and no secrets', () => {
@@ -58,7 +61,7 @@ test('real app preserves original CSRF and handles malformed JSON without loggin
   const send = headers => fetch(origin+'/api/mail-setup/profile', { method: 'POST', headers: { 'Content-Type': 'text/plain', ...headers }, body: 'Ada@mooncci.site' });
   assert.equal((await send({})).status, 403);
   assert.equal((await send({ 'X-Requested-With': 'XMLHttpRequest', Origin: 'https://evil.test' })).status, 403);
-  assert.equal((await send({ 'X-Requested-With': 'XMLHttpRequest', Origin: 'https://mooncci.site' })).status, 201);
+  assert.equal((await send({ 'X-Requested-With': 'XMLHttpRequest', Origin: 'https://moooncci.cn' })).status, 201);
   const r = await send({ 'Content-Type': 'application/json' }); assert.equal(r.status, 415); assert.match(r.headers.get('cache-control'), /no-store/);
 });
 

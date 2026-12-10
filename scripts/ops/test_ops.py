@@ -37,6 +37,10 @@ class OperationsTests(unittest.TestCase):
    for name in ['database.sql','app.env']:
     (root/name).write_bytes(b'test');files[name]=hashlib.sha256(b'test').hexdigest()
    (root/'MANIFEST.json').write_text(json.dumps({'files':files}));restore.verify(root)
+   unexpected=root/'unlisted.sql'
+   unexpected.write_bytes(b'old data')
+   with self.assertRaisesRegex(ValueError,'differ from the manifest'):restore.verify(root)
+   unexpected.unlink()
    (root/'database.sql').write_bytes(b'corrupt')
    with self.assertRaises(ValueError):restore.verify(root)
    files={'../outside':'bad','database.sql':'bad','app.env':'bad'};(root/'MANIFEST.json').write_text(json.dumps({'files':files}))

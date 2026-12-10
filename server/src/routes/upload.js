@@ -1,5 +1,6 @@
 // Keep sensitive routes bounded even when mounted independently of the main app.
 const routeLimiter = require('express-rate-limit')({windowMs:60000,limit:200,standardHeaders:true,legacyHeaders:false});
+const { randomUUID } = require('node:crypto');
 const express = require('express');
 const multer = require('multer');
 const path = require('path');
@@ -95,28 +96,28 @@ function filePathFor(filename) {
   return path.join(uploadDir, safeBasename(filename));
 }
 
-function safeUploadPath(file) {
+function safeUploadPath(file, directory = uploadDir) {
   const filename = file?.filename;
   if (typeof filename !== 'string' || !filename || filename !== path.basename(filename) ||
       filename === '.' || filename === '..' || !isPublicUploadFile(filename)) {
     throw new Error('Invalid upload filename');
   }
-  const target = path.join(uploadDir, filename);
+  const target = path.join(directory, filename);
   if (path.resolve(file.path || '') !== target) {
     throw new Error('Image must be a regular file in the uploads directory');
   }
   return target;
 }
 
-function checkedUploadPath(file) {
-  const target = safeUploadPath(file);
+function checkedUploadPath(file, directory) {
+  const target = safeUploadPath(file, directory);
   if (!fs.lstatSync(target).isFile()) throw new Error('Image must be a regular file');
   return target;
 }
 
-async function readUploadedImage(filePath) {
+async function readUploadedImage(filePath, directory = uploadDir) {
   const filename = path.basename(filePath);
-  const target = path.join(uploadDir, filename);
+  const target = path.join(directory, filename);
   if (!isPublicUploadFile(filename) || path.resolve(filePath) !== target) {
     throw new Error('Image must be a file in the uploads directory');
   }
@@ -157,7 +158,7 @@ async function getDetectedImageInfo(filePath) {
   return { ok: true, detected, safeExt };
 }
 
-async function getImageMeta(filePath, filename, fallback = {}) {
+async function getImageMeta(filePath, filename, fallback = {}, directory) {
   const stat = await fs.promises.stat(filePath);
   const ext = path.extname(filename).toLowerCase();
   let width = null;
@@ -165,7 +166,7 @@ async function getImageMeta(filePath, filename, fallback = {}) {
 
   try {
     // Decode current bytes: a reused filename can hit libvips' cached old image.
-    const meta = await sharp(await readUploadedImage(filePath)).metadata();
+    const meta = await sharp(await readUploadedImage(filePath, directory)).metadata();
     width = meta.width || null;
     height = meta.height || null;
   } catch {
@@ -252,15 +253,15 @@ async function findMedia(filename, status = null, connection = db) {
   return rows[0] || null;
 }
 
-async function compressImageIfNeeded(file, imageInfo, qualityKey, journal) {
+async function compressImageIfNeeded(file, imageInfo, qualityKey, { directory = uploadDir, journal } = {}) {
   const preset = qualityPresets[qualityKey];
   const currentExt = path.extname(file.filename || '').toLowerCase();
-  const originalPath = checkedUploadPath(file);
+  const originalPath = checkedUploadPath(file, directory);
 
-  if (!preset) {
+  if (!preset || !['.jpg', '.jpeg', '.png', '.webp'].includes(imageInfo.safeExt)) {
     if (imageInfo.safeExt && currentExt !== imageInfo.safeExt) {
       const nextFilename = `${path.basename(file.filename, currentExt)}${imageInfo.safeExt}`;
-      const nextPath = path.join(uploadDir, nextFilename);
+      const nextPath = path.join(directory, nextFilename);
       fs.renameSync(originalPath, nextPath);
       file.filename = nextFilename;
       file.path = nextPath;
@@ -268,30 +269,21 @@ async function compressImageIfNeeded(file, imageInfo, qualityKey, journal) {
 
     return {
       compressed: false,
-      quality: 'original',
-      original_size: file.size,
-      output_size: fs.statSync(checkedUploadPath(file)).size,
-    };
-  }
-
-  if (!['.jpg', '.jpeg', '.png', '.webp'].includes(imageInfo.safeExt)) {
-    return {
-      compressed: false,
       quality: qualityKey,
       original_size: file.size,
-      output_size: fs.statSync(originalPath).size,
+      output_size: fs.statSync(checkedUploadPath(file, directory)).size,
     };
   }
 
   const baseName = path.basename(file.filename, currentExt);
   const nextFilename = `${baseName}.webp`;
-  const nextPath = path.join(uploadDir, nextFilename);
+  const nextPath = path.join(directory, nextFilename);
   // Never accept a temporary path from a file/request object.
-  const tmpPath = path.join(uploadDir, `compression-${require('node:crypto').randomUUID()}.tmp`);
+  const tmpPath = path.join(directory, `compression-${randomUUID()}.tmp`);
   const originalSize = fs.statSync(originalPath).size;
 
   // A byte snapshot also releases the input file before the same path is replaced.
-  await sharp(await readUploadedImage(originalPath))
+  await sharp(await readUploadedImage(originalPath, directory))
     .rotate()
     .resize({
       width: preset.maxWidth,
@@ -328,16 +320,17 @@ async function compressImageIfNeeded(file, imageInfo, qualityKey, journal) {
   };
 }
 
+const uploadStage = Symbol('uploadStage');
 const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, uploadDir),
+  destination: (req, _file, cb) => cb(null, req[uploadStage]),
   filename: (_req, file, cb) => {
     const ext = path.extname(file.originalname || '').toLowerCase();
     const safeExt = allowedExts.includes(ext) ? ext : '.png';
-    cb(null, `${Date.now()}-${Math.random().toString(16).slice(2)}${safeExt}`);
+    cb(null, `${Date.now()}-${randomUUID()}${safeExt}`);
   },
 });
 
-const upload = multer({
+const receiveImage = multer({
   storage,
   limits: {
     fileSize: 12 * 1024 * 1024,
@@ -349,7 +342,7 @@ const upload = multer({
 
     cb(null, true);
   },
-});
+}).single('image');
 
 function mapMediaRow(row) {
   return {
@@ -773,7 +766,7 @@ router.post('/media/:filename/recompress', authRequired, editorOrAdmin, async (r
       if (!current) throw Object.assign(new Error('媒体文件不存在'), {status:404});
       if (nextPath !== filePath && (fs.existsSync(nextPath) || await findMedia(path.basename(nextPath), null, c))) throw Object.assign(new Error('目标文件名已存在'), {status:409});
       const file = {filename, path:filePath, size:fs.statSync(filePath).size};
-      const result = await compressImageIfNeeded(file, imageInfo, quality, journal);
+      const result = await compressImageIfNeeded(file, imageInfo, quality, { journal });
       const meta = await getImageMeta(file.path, file.filename, {original_name:current.original_name, display_name:current.display_name, alt_text:current.alt_text, quality});
       await mediaReferences.updateReferences(c, current.url, meta.url, req.user.id);
       if (file.filename !== filename) await c.query('DELETE FROM media_assets WHERE filename=?', [filename]);
@@ -793,52 +786,54 @@ router.post('/media/:filename/recompress', authRequired, editorOrAdmin, async (r
   }
 });
 
-router.post('/image', authRequired, contributor, require('express-rate-limit')({windowMs:3600000,limit:30,skip:req=>isManager(req.user)||!require('../services/articleWorkflow').enabled(),standardHeaders:true,legacyHeaders:false}), (req, res, next) => {
-  const finishUpload = async (err) => {
-    if (err) {
-      return res.status(400).json({ message: err.message || '图片上传失败' });
-    }
+const imageUploadError = (message, status = 400) => Object.assign(new Error(message), { status });
 
-    if (!req.file) {
-      return res.status(400).json({ message: '没有收到图片文件' });
-    }
-
+async function stageAndPublishImage(req, res) {
+  // The uploads middleware excludes dot directories. Stage on the same filesystem so an
+  // exclusive hard link can publish only a completed and verified image.
+  const directory = await fs.promises.mkdtemp(path.join(uploadDir, '.upload-'));
+  req[uploadStage] = directory;
+  try {
+    await new Promise((resolve, reject) => {
+      receiveImage(req, res, error => error ? reject(imageUploadError(error.message || '图片上传失败')) : resolve());
+    });
+    if (!req.file) throw imageUploadError('没有收到图片文件');
     let imageInfo = { ok: false, detected: null };
 
     try {
-      imageInfo = await getDetectedImageInfo(checkedUploadPath(req.file));
+      imageInfo = await getDetectedImageInfo(checkedUploadPath(req.file, directory));
     } catch (magicErr) {
-      console.error('[upload] image content validation failed:', magicErr.message);
+      console.error('[upload] image content validation failed:', magicErr.code || 'unavailable');
     }
-
-    if (!imageInfo.ok) {
-      removeUploadedFile(safeUploadPath(req.file));
-      return res.status(400).json({ message: '图片内容校验失败' });
-    }
+    if (!imageInfo.ok) throw imageUploadError('图片内容校验失败');
 
     const quality = normalizeQuality(req.body.quality);
     let result;
-
     try {
-      result = await compressImageIfNeeded(req.file, imageInfo, quality);
+      result = await compressImageIfNeeded(req.file, imageInfo, quality, { directory });
     } catch (compressErr) {
-      console.error('[upload] image compression failed:', compressErr.message);
-      removeUploadedFile(safeUploadPath(req.file));
-
-      return res.status(400).json({
-        message: '图片压缩失败，请换一张图片，或选择原图上传',
-      });
+      console.error('[upload] image compression failed:', compressErr.code || 'unavailable');
+      throw imageUploadError('图片压缩失败，请换一张图片，或选择原图上传');
     }
 
-    const meta = await getImageMeta(checkedUploadPath(req.file), req.file.filename, {
-      original_name: req.file.originalname,
-      display_name: path.basename(req.file.originalname, path.extname(req.file.originalname || '')),
+    const stagedPath = checkedUploadPath(req.file, directory);
+    const meta = await getImageMeta(stagedPath, req.file.filename, {
+      original_name: sanitizeDisplayText(req.file.originalname),
+      display_name: sanitizeDisplayText(path.basename(req.file.originalname, path.extname(req.file.originalname))),
       quality: result.quality,
+    }, directory);
+    const publicPath = filePathFor(meta.filename);
+
+    await mediaFileTransaction(db, uploadDir, [publicPath], async (connection, journal) => {
+      if (fs.existsSync(publicPath) || await findMedia(meta.filename, null, connection)) {
+        throw imageUploadError('图片文件名已存在，请重新上传。', 409);
+      }
+      await upsertMediaRecord(meta, req.user.id, false, connection);
+      await fs.promises.link(stagedPath, publicPath);
+      journal.created(publicPath);
     });
 
-    await upsertMediaRecord(meta, req.user?.id || null);
-
-    res.json({
+    return {
       message: '上传成功',
       url: meta.url,
       filename: meta.filename,
@@ -846,13 +841,28 @@ router.post('/image', authRequired, contributor, require('express-rate-limit')({
       compressed: result.compressed,
       original_size: result.original_size,
       output_size: result.output_size,
-    });
-  };
-  upload.single('image')(req, res, err => { void finishUpload(err).catch(next); });
+    };
+  } finally {
+    await fs.promises.rm(directory, { recursive: true, force: true })
+      .catch(error => console.warn('[upload/staging-cleanup]', error.code || 'unavailable'));
+  }
+}
+
+router.post('/image', authRequired, contributor, require('express-rate-limit')({windowMs:3600000,limit:30,skip:req=>isManager(req.user)||!require('../services/articleWorkflow').enabled(),standardHeaders:true,legacyHeaders:false}), async (req, res, next) => {
+  try {
+    res.json(await stageAndPublishImage(req, res));
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ message: error.message });
+    next(error);
+  }
 });
 
 module.exports = {
   router,
   uploadDir,
+  publicFiles: express.static(uploadDir, {
+    dotfiles: 'ignore',
+    setHeaders: require('../lib/publicImageHeaders'),
+  }),
 };
 

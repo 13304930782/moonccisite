@@ -20,21 +20,31 @@ async function invalidate(connection, id) {
   await connection.query('DELETE FROM password_resets WHERE user_id=?', [id]);
   await connection.query('DELETE FROM account_challenges WHERE user_id=?', [id]);
 }
-async function sendReset(user) {
-  if (user.deleted_at || user.status !== 'active' || !emailValid(user.email)) throw fail('该账号不能接收密码重置邮件。');
+function resetTokenDigest(resetToken) {
+  if (typeof resetToken !== 'string' || !/^[a-f0-9]{64}$/.test(resetToken)) return null;
+  // Keep the existing digest of the encoded random token for links issued before a release.
+  return hash(resetToken);
+}
+async function issueResetToken(user) {
   const token = crypto.randomBytes(32).toString('hex');
   const c = await db.getConnection();
   try {
     await c.beginTransaction();
     const current = await profile(c, user.id, true);
     if (current.email !== user.email || current.deleted_at || current.status !== 'active') throw fail('账号资料已变化，请刷新后重试。', 409);
-    await c.query('INSERT INTO password_resets(user_id,token_hash,expires_at) VALUES (?,?,DATE_ADD(NOW(),INTERVAL 30 MINUTE))', [user.id, hash(token)]);
+    await c.query('DELETE FROM password_resets WHERE user_id=? AND used_at IS NULL', [user.id]);
+    await c.query('INSERT INTO password_resets(user_id,token_hash,expires_at) VALUES (?,?,DATE_ADD(NOW(),INTERVAL 30 MINUTE))', [user.id, resetTokenDigest(token)]);
     await c.commit();
   } catch (error) { await c.rollback(); throw error; } finally { c.release(); }
+  return token;
+}
+async function sendReset(user) {
+  if (user.deleted_at || user.status !== 'active' || !emailValid(user.email)) throw fail('该账号不能接收密码重置邮件。');
+  const token = await issueResetToken(user);
   try {
     const sent = await sendMail({ to: user.email, ...require('./serverMessages').passwordReset(user.ui_locale||'zh-CN',require('./loginDestination').resetLink(siteOrigin(),token,'/account/settings')) });
     if (!sent.sent) throw new Error();
-  } catch { await db.query('DELETE FROM password_resets WHERE token_hash=?', [hash(token)]); throw fail('邮件发送失败，请稍后重试。', 503); }
+  } catch { await db.query('DELETE FROM password_resets WHERE token_hash=?', [resetTokenDigest(token)]); throw fail('邮件发送失败，请稍后重试。', 503); }
 }
 async function consumeChallenge(connection, req, purpose, input) {
   if (typeof input.challenge_id !== 'string' || !/^[a-f0-9]{64}$/.test(input.challenge_id)) throw fail('请先发送验证码。');
@@ -57,4 +67,4 @@ async function changeEmail(c, user, email) {
   await invalidate(c,user.id);
   return {...user,email};
 }
-module.exports = { profile, canManage, invalidate, sendReset, consumeChallenge, emailValid, fail, hash, sessionHash, changeEmail };
+module.exports = { profile, canManage, invalidate, issueResetToken, resetTokenDigest, sendReset, consumeChallenge, emailValid, fail, hash, sessionHash, changeEmail };

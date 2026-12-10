@@ -1,0 +1,213 @@
+name: Release readiness
+on:
+  push:
+    branches: [codex/full-site-audit-20261209]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.sha }}
+  cancel-in-progress: true
+jobs:
+  mysql57:
+    name: Production MySQL 5.7.40 compatibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      TEST_DB_PORT: '33079'
+      DB_HOST: '127.0.0.1'
+      DB_PORT: '33079'
+      DB_USER: root
+      DB_PASSWORD: ''
+      DB_NAME: mooncci_qa_audit_v2
+      JWT_SECRET: integration-fixture-only-32-characters
+      MAIL_ENABLED: 'false'
+      NEWSLETTER_DELIVERY_ENABLED: 'false'
+      GITHUB_SYNC_ENABLED: 'false'
+      ELECTRICITY_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.20.0'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --prefix server
+      - name: Start isolated MySQL 5.7.40 on loopback
+        id: mysql
+        shell: bash
+        run: |
+          bash scripts/start-mysql57-qa.sh
+      - name: Prepare the current schema and migration ledger
+        id: prepare
+        run: node server/scripts/test-integration.js --prepare-only
+      - name: Full integration suite
+        shell: bash
+        run: |
+          for gate in ACCOUNT ANALYTICS ARTICLE_LIKES_MIGRATION AUTH BILINGUAL BOOKMARK COMPANION CONFLICT CONTENT COVER_CROP DAILY_QUESTION DRAFT ENGAGEMENT GUIDANCE IMAGE MAIL_CHANNELS MEDIA OPERATIONS PROJECT_ICON PUBLISHING READER_MIGRATION REVISION RUNTIME SITE_SETTINGS SLUG SOCIAL SUBSCRIPTION SUMMARY; do
+            if [ "$gate" = ARTICLE_LIKES_MIGRATION ]; then
+              export ARTICLE_LIKES_MIGRATION_TEST=true
+            else
+              export "${gate}_INTEGRATION=true"
+            fi
+          done
+          mapfile -t files < <(git ls-files 'server/test/*.integration.test.js' 'server/test/subscriptionFeedback.test.js' 'server/test/mailChannels.test.js' 'server/test/newsletterSummaryMigration.test.js')
+          cases=()
+          for file in "${files[@]}"; do
+            case "$file" in
+              *electricityHistorySync.integration.test.js|*electricityRooms.integration.test.js|*electricityRss.integration.test.js) continue ;;
+            esac
+            cases+=("$file")
+          done
+          node --test --test-reporter=tap --test-concurrency=1 "${cases[@]}" | tee "$RUNNER_TEMP/mysql57.tap"
+          grep -qx '# skipped 0' "$RUNNER_TEMP/mysql57.tap"
+      - name: Electricity and private RSS on their dedicated fixtures
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        shell: bash
+        run: |
+          # The RSS suite creates the legacy tables consumed by history sync.
+          DB_NAME=mooncci_electricity_rss_qa ELECTRICITY_RSS_INTEGRATION=true \
+            node --test --test-reporter=tap server/test/electricityRss.integration.test.js | tee "$RUNNER_TEMP/electricity57-rss.tap"
+          grep -qx '# skipped 0' "$RUNNER_TEMP/electricity57-rss.tap"
+          DB_NAME=mooncci_electricity_rss_qa ELECTRICITY_HISTORY_INTEGRATION=true \
+            node --test --test-reporter=tap server/test/electricityHistorySync.integration.test.js | tee "$RUNNER_TEMP/electricity57-history.tap"
+          grep -qx '# skipped 0' "$RUNNER_TEMP/electricity57-history.tap"
+          DB_NAME=mooncci_electricity_rooms_qa ELECTRICITY_ROOMS_INTEGRATION=true \
+            node --test --test-reporter=tap server/test/electricityRooms.integration.test.js | tee "$RUNNER_TEMP/electricity57-rooms.tap"
+          grep -qx '# skipped 0' "$RUNNER_TEMP/electricity57-rooms.tap"
+      - name: Restore synthetic backup into a separate schema
+        if: ${{ !cancelled() && steps.mysql.outcome == 'success' }}
+        shell: bash
+        run: |
+          tag=mooncci_release_fixture
+          docker exec -i mooncci-audit-db mysql <<'SQL'
+          CREATE DATABASE mooncci_release_fixture CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+          CREATE DATABASE mooncci_release_restored CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+          USE mooncci_release_fixture;
+          CREATE TABLE release_fixture (id INT PRIMARY KEY, body VARBINARY(100) NOT NULL, metadata JSON NOT NULL) ENGINE=InnoDB;
+          INSERT INTO release_fixture VALUES (1,UNHEX('010000FF'),JSON_OBJECT('state','published'));
+          CREATE VIEW release_visible AS SELECT id, body FROM release_fixture;
+          SQL
+          dump="$RUNNER_TEMP/mysql57-fixture.sql"
+          docker exec mooncci-audit-db mysqldump --single-transaction --skip-lock-tables --no-tablespaces --set-gtid-purged=OFF --hex-blob --routines --events --triggers "$tag" > "$dump"
+          test -s "$dump"
+          docker exec -i mooncci-audit-db mysql mooncci_release_restored < "$dump"
+          before=$(docker exec mooncci-audit-db mysql -NB "$tag" -e 'SELECT id,HEX(body),metadata FROM release_fixture ORDER BY id')
+          after=$(docker exec mooncci-audit-db mysql -NB mooncci_release_restored -e 'SELECT id,HEX(body),metadata FROM release_fixture ORDER BY id')
+          test -n "$before"
+          test "$before" = "$after"
+          docker exec mooncci-audit-db mysql -NB "$tag" -e "UPDATE release_fixture SET body=UNHEX('AB') WHERE id=1"
+          test "$(docker exec mooncci-audit-db mysql -NB mooncci_release_restored -e 'SELECT HEX(body) FROM release_visible WHERE id=1')" = 010000FF
+      - name: Preserve synthetic integration reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mysql57-integration-reports
+          path: |
+            ${{ runner.temp }}/mysql57.tap
+            ${{ runner.temp }}/electricity57-*.tap
+          if-no-files-found: ignore
+  linux-offline:
+    name: Linux offline release and rollback
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.20.0'
+      - name: Exercise deployed bytes and recovery on Linux
+        shell: bash
+        run: |
+          command -v rsync
+          command -v flock
+          bash -n scripts/deploy-offline-frontend.sh
+          python scripts/test-offline-release.py -v
+          python scripts/ops/test_ops.py -v
+  paired-linux:
+    name: Linux paired application archive
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.20.0'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+            scripts/document-runtime/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix server --omit=dev
+      - run: npm ci --prefix scripts/document-runtime --omit=dev
+      - run: npm run build && npm run check:bundle
+      - name: Build, stage and verify the Linux application payload
+        shell: bash
+        run: |
+          archive="$RUNNER_TEMP/mooncci-paired-${GITHUB_SHA:0:12}.tar.gz"
+          python scripts/build-paired-audit-release.py build "$archive"
+          python scripts/build-paired-audit-release.py stage "$archive" "$RUNNER_TEMP/paired-stage"
+          node scripts/rehearse-paired-release.mjs "$RUNNER_TEMP/paired-stage"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Recheck the same Linux payload under the security runtime
+        run: node scripts/rehearse-paired-release.mjs "$RUNNER_TEMP/paired-stage"
+      - name: Activate and roll back the archived API, worker and browser resources on Linux
+        shell: bash
+        run: |
+          bash scripts/start-mysql57-qa.sh
+          node server/scripts/test-integration.js --prepare-only
+          node scripts/rehearse-paired-activation.mjs "$RUNNER_TEMP/paired-stage" "$RUNNER_TEMP"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-paired-release
+          path: |
+            ${{ runner.temp }}/mooncci-paired-*.tar.gz
+            ${{ runner.temp }}/mooncci-paired-*.tar.gz.sha256
+          if-no-files-found: error
+  production-package:
+    name: Node 24.24.0 limited production package
+    needs: [mysql57, linux-offline, paired-linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+            scripts/document-runtime/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix server --omit=dev
+      - run: npm ci --prefix scripts/document-runtime --omit=dev
+      - run: npm run build && npm run check:bundle
+      - name: Build the manifest-scoped archive for this exact commit
+        shell: bash
+        run: python scripts/build-audit-production-release.py "$RUNNER_TEMP/mooncci-production-${GITHUB_SHA:0:12}.tar.gz"
+      - name: Rehearse the exact package and roll back using synthetic data
+        shell: bash
+        run: |
+          bash scripts/start-mysql57-qa.sh
+          node server/scripts/test-integration.js --prepare-only
+          python scripts/rehearse-production-overlay.py "$RUNNER_TEMP/mooncci-production-${GITHUB_SHA:0:12}.tar.gz" "$GITHUB_SHA" "$RUNNER_TEMP"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-production-release
+          path: |
+            ${{ runner.temp }}/mooncci-production-*.tar.gz
+            ${{ runner.temp }}/mooncci-production-*.tar.gz.sha256
+          if-no-files-found: error

@@ -52,7 +52,7 @@ export default defineConfig({
   build: {
     // Keep the existing JS budget while adding the mail setup route.
     minify: 'terser',
-    terserOptions: { ecma: 2020, module: true, format: { comments: /^! Third-party notices: \/THIRD_PARTY_LICENSES\.txt $/ }, compress: { passes: 5, ecma: 2020, hoist_funs: true } },
+    terserOptions: { maxWorkers: 4, ecma: 2020, module: true, format: { comments: /^! Third-party notices: \/THIRD_PARTY_LICENSES\.txt $/ }, compress: { passes: 8, ecma: 2020 } },
     manifest: 'asset-manifest.json',
     rollupOptions: {
       output: {

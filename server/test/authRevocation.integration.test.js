@@ -42,12 +42,34 @@ test('real MySQL: logout blocks stolen-cookie replay and password reset invalida
     assert.equal((await request('/me', null, stolen)).status, 401, 'replaying the pre-logout cookie fails');
     assert.equal((await request('/logout', {}, stolen)).status, 200);
     const other = await login('AuditPassword1');
-    const token = crypto.randomBytes(32).toString('hex');
+    const { issueResetToken } = require('../src/lib/accountSettings');
+    const first = await issueResetToken({ id: created.insertId, email });
+    const token = await issueResetToken({ id: created.insertId, email });
+    assert.notEqual(first, token);
+    assert.equal((await request('/reset-password', { token: first, password: 'AuditPassword3' })).status, 400);
+    const [[pending]] = await db.query('SELECT token_hash FROM password_resets WHERE user_id=? AND used_at IS NULL', [created.insertId]);
+    assert.equal(pending.token_hash, crypto.createHash('sha256').update(token).digest('hex'));
+    const olderToken = crypto.randomBytes(32).toString('hex');
     await db.query('INSERT INTO password_resets (user_id,token_hash,expires_at) VALUES (?,?,DATE_ADD(NOW(),INTERVAL 30 MINUTE))',
-      [created.insertId, crypto.createHash('sha256').update(token).digest('hex')]);
+      [created.insertId, crypto.createHash('sha256').update(olderToken).digest('hex')]);
     assert.equal((await request('/reset-password', { token, password: 'weak' })).status, 400);
-    assert.equal((await request('/reset-password', { token, password: 'AuditPassword2' })).status, 200);
+    // A link written by the previous release must remain consumable.
+    assert.equal((await request('/reset-password', { token: olderToken, password: 'AuditPassword2' })).status, 200);
     assert.equal((await request('/me', null, other)).status, 401);
     assert.equal((await request('/reset-password', { token, password: 'AuditPassword3' })).status, 400);
+    assert.equal((await request('/reset-password', { token: olderToken, password: 'AuditPassword3' })).status, 400);
     assert.equal((await request('/me', null, await login('AuditPassword2'))).status, 200);
+
+    const responses = await Promise.all(Array.from({ length: 5 }, () =>
+      request('/login', { email, password: 'IncorrectPassword1' })));
+    assert.ok(responses.every(response => [401, 423].includes(response.status)));
+    const [[lock]] = await db.query('SELECT login_attempts, locked_until > NOW() AS login_locked FROM users WHERE id=?', [created.insertId]);
+    assert.equal(lock.login_attempts, 5);
+    assert.equal(lock.login_locked, 1);
+    assert.equal((await request('/login', { email, password: 'AuditPassword2' })).status, 423);
+    await db.query('UPDATE users SET locked_until=DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE id=?', [created.insertId]);
+    assert.equal((await request('/login', { email, password: 'IncorrectPassword1' })).status, 401);
+
+    const overlongEmail = `${'a'.repeat(110)}@example.test`;
+    assert.equal((await request('/register', { email: overlongEmail, username: 'Oversize', password: 'AuditPassword2' })).status, 400);
   });

@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://mooncci.site"><strong>访问网站 · Website</strong></a>
+  <a href="https://moooncci.cn"><strong>访问网站 · Website</strong></a>
   · <a href="DEPLOY.md">部署指南 · Deployment</a>
   · <a href="docs/README.md">文档目录 · Documentation</a>
   · <a href="SECURITY.md">安全 · Security</a>

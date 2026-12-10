@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const db = require('../db');
 const { authRequired, adminOnly, getUserFromRequest, isAdminLike } = require('../middleware/auth');
+const { decodeArticleReference, resolveArticle } = require('../lib/articleSlug');
 const router = require('../lib/asyncRouter')();
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
 const day = time => new Date(time).toISOString().slice(0,10);
@@ -10,13 +11,31 @@ router.use('/analytics', require('express-rate-limit')({windowMs:60000,limit:120
 router.use((_req,res,next)=>{res.setHeader('Cache-Control','private, no-store');next();});
 async function publicPage(input) {
  if (typeof input !== 'string' || input.length > 512 || input.includes('?') || input.includes('#')) return null;
- if (staticPaths.has(input)) return {path:input};
- let match = input.match(/^\/article\/([0-9]+)$/);
+ const english = input === '/en' || input.startsWith('/en/');
+ const path = english ? input.slice(3) || '/' : input;
+ if (english && path === '/electricity') return null;
+ if (staticPaths.has(path)) return {path};
+ let match = path.match(/^\/article\/([^/]+)$/);
  if (match) {
-  const [[post]] = await db.query("SELECT id FROM posts WHERE id=? AND status='published'",[match[1]]);
-  return post ? {path:`/article/${post.id}`,postId:post.id}:null;
+  const reference = decodeArticleReference(match[1]);
+  if (!reference) return null;
+  let post;
+  if (/^[0-9]+$/.test(reference)) {
+   const id = Number(reference);
+   if (!Number.isInteger(id) || id < 1 || id > 2147483647) return null;
+   [[post]] = await db.query("SELECT id FROM posts WHERE id=? AND status='published'", [id]);
+  } else {
+   post = await resolveArticle(db, reference, { published: true });
+  }
+  if (!post) return null;
+  if (english) {
+   const [[translation]] = await db.query("SELECT post_id FROM post_translations WHERE post_id=? AND locale='en' AND status='published'", [post.id]);
+   if (!translation) return null;
+  }
+  // Preserve the numeric key used in existing counts, deduplication and rankings.
+  return {path:`/article/${post.id}`,postId:post.id};
  }
- match=input.match(/^\/(projects|updates)\/([^/]+)$/);
+ match=path.match(/^\/(projects|updates)\/([^/]+)$/);
  if (match) {
   let id;try{id=decodeURIComponent(match[2]);}catch{return null;}
   const table=match[1]==='projects'?'projects':'updates';
@@ -32,7 +51,7 @@ async function total(postId) {
  return Number(row?.views||0);
 }
 router.get('/analytics/article/:id',async(req,res)=>{
- const page=await publicPage(`/article/${req.params.id}`);
+ const page=/^[0-9]+$/.test(req.params.id) ? await publicPage(`/article/${req.params.id}`) : null;
  if(!page)return res.status(404).json({message:'文章不存在'});
  res.json({views:await total(page.postId)});
 });

@@ -27,6 +27,7 @@ async function main() {
       }
     }
   } finally { await setup.end(); }
+  if (process.argv.includes('--prepare-only')) return;
   run(['--test', '--test-concurrency=1', 'test/contentPlatform.integration.test.js', 'test/platformContracts.integration.test.js',
     'test/githubVisibility.integration.test.js', 'test/contentVisibility.integration.test.js', 'test/newsletter.integration.test.js', 'test/newsletterSummaryMigration.test.js', 'test/siteSettings.integration.test.js',
     'test/authRevocation.integration.test.js', 'test/updateComments.integration.test.js', 'test/adminCapacity.integration.test.js', 'test/usersCommentsPagination.integration.test.js', 'test/accountDisable.integration.test.js'], { DB_NAME: 'mooncci_qa_audit_v2', CONTENT_INTEGRATION: 'true', SITE_SETTINGS_INTEGRATION: 'true', AUTH_INTEGRATION: 'true' });

@@ -5,10 +5,12 @@ import { PageHeading, SitePage } from '../components/ContentUI';
 import config from '../../../server/src/config/mail-client.json';
 import '../../styles/mail-setup.css';
 
+const acceptedDomains = [config.domain, ...config.legacyDomains];
+
 function emailAddress(value: string) {
   const parts = value.split('@');
-  if (value.length > 254 || /[\x00-\x20\x7f]/.test(value) || parts.length !== 2 || parts[1].toLowerCase() !== config.domain || parts[0].length > 64 || !new RegExp(config.localPartPattern).test(parts[0])) return '';
-  return `${parts[0]}@${config.domain}`;
+  if (value.length > 254 || /[\x00-\x20\x7f]/.test(value) || parts.length !== 2 || !acceptedDomains.includes(parts[1].toLowerCase()) || parts[0].length > 64 || !new RegExp(config.localPartPattern).test(parts[0])) return '';
+  return `${parts[0]}@${parts[1].toLowerCase()}`;
 }
 export default function MailSetupPage() {
   const { t } = useI18n();
@@ -53,9 +55,9 @@ export default function MailSetupPage() {
         <h2 id="mail-address-heading">{t("m_27558ddc98")}</h2>
         <label htmlFor="mail-address">{t("m_98890631b8")}</label>
         <input id="mail-address" type="email" inputMode="email" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={254}
-          placeholder="mooncci@mooncci.site" value={input} disabled={busy} aria-invalid={invalid} aria-describedby="mail-address-help"
+          placeholder={`mooncci@${config.domain}`} value={input} disabled={busy} aria-invalid={invalid} aria-describedby="mail-address-help"
           onChange={e => { setInput(e.target.value); setDownload(''); setStatus(''); setError(''); setFallback(''); }} />
-        <p id="mail-address-help" className="muted">{t("m_687cf9477e")}{config.domain}{t("m_230fc12654")}</p>
+        <p id="mail-address-help" className="muted">{t("m_687cf9477e")}{acceptedDomains.map(domain => `@${domain}`).join(" / ")}{t("m_230fc12654")}</p>
         {invalid && <p role="alert">{t("m_06e19c6f7f")}</p>}
       </section>
       <section aria-labelledby="mail-parameters-heading">

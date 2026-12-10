@@ -11,6 +11,7 @@ export function richTextFragment(value: string): DocumentFragment {
     ADD_ATTR: ['data-youtube-id', 'data-youtube-start'],
     ALLOW_DATA_ATTR: false, RETURN_DOM_FRAGMENT: true,
   });
+  if (!fragment) return document.createDocumentFragment();
   for (const el of Array.from(fragment.querySelectorAll('*'))) {
     if (el.tagName !== 'DIV' || !/^[\w-]{11}$/.test(el.getAttribute('data-youtube-id') || '')) el.removeAttribute('data-youtube-id');
     const start = el.getAttribute('data-youtube-start');

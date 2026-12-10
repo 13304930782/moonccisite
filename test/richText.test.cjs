@@ -14,6 +14,11 @@ test('explicit marker distinguishes native content from legacy Markdown',()=>{
  assert.equal(richTextHasContent(RICH_TEXT_MARKER+'<p><br></p>'),false);
  assert.equal(richTextHasContent(RICH_TEXT_MARKER+'<img src="/api/uploads/a.png">'),true);
 });
+test('HTML without a body produces empty rich text',()=>{
+ const content=RICH_TEXT_MARKER+'<frameset></frameset>';
+ assert.equal(sanitizeRichText(content),'');
+ assert.equal(richTextHasContent(content),false);
+});
 test('native formatting survives safe serialization',()=>{
  const result=sanitizeRichText('<h2 style="text-align:center">Title</h2><p><u>underline</u><mark style="background-color:#ffee00">highlight</mark><sup>2</sup><sub>1</sub></p><table><tbody><tr><td colspan="2">cell</td></tr></tbody></table><pre><code class="language-js">a &lt; b</code></pre>');
  assert.match(result,/text-align: center/);assert.match(result,/<u>underline/);assert.match(result,/<sup>2/);assert.match(result,/background-color/);assert.match(result,/colspan="2"/);assert.match(result,/language-js/);

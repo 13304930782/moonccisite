@@ -16,6 +16,13 @@ test('all outgoing email routes use the mooncci theme, button fallbacks and send
     if (sql.includes('FROM users')) return [[{ id: 1, username: '本机测试', email: 'recipient@example.invalid', role: 'owner', status: 'active', can_comment: 1 }]];
     return [{ affectedRows: 1, insertId: 1 }];
   });
+  t.mock.method(db, 'getConnection', async () => ({
+    query: (...args) => db.query(...args),
+    beginTransaction: async () => {},
+    commit: async () => {},
+    rollback: async () => {},
+    release: () => {},
+  }));
   t.mock.method(platform, 'query', async () => [{ affectedRows: 1, insertId: 1 }]);
   const mailer = require('../src/lib/mailer'), electricity = require('../src/lib/electricityMailer');
   assert.equal(mailer.safeSiteUrl('javascript:alert(1)'), 'https://moooncci.cn');

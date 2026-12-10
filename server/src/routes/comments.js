@@ -252,6 +252,7 @@ router.post(['/post/:postId', '/update/:updateId'], authRequired, async (req, re
 
     let normalizedParentId = parent_id || null;
     let normalizedReplyToUserId = reply_to_user_id || null;
+    const canModerate = ['owner', 'admin', 'editor'].includes(user.role);
 
     if (normalizedReplyToUserId) {
       const [replyUsers] = await db.query(
@@ -261,9 +262,10 @@ router.post(['/post/:postId', '/update/:updateId'], authRequired, async (req, re
         WHERE c.${column} = ?
           AND c.user_id = ?
           AND c.status != 'deleted'
+          AND (c.status = 'visible' OR c.user_id = ? OR ?)
         LIMIT 1
         `,
-        [targetId, normalizedReplyToUserId]
+        [targetId, normalizedReplyToUserId, user.id, canModerate]
       );
 
       if (!replyUsers[0]) {
@@ -283,9 +285,7 @@ router.post(['/post/:postId', '/update/:updateId'], authRequired, async (req, re
         return res.status(404).json({ message: '被回复的评论不存在' });
       }
 
-      const canReplyParent =
-        parent.status === 'visible' ||
-        ['owner', 'admin', 'editor'].includes(user.role);
+      const canReplyParent = parent.status === 'visible' || canModerate;
 
       if (!canReplyParent) {
         return res.status(403).json({ message: '不能回复未公开的评论' });

@@ -250,7 +250,7 @@ function MailboxContent() {
     {notice && <p role="status" aria-live="polite" className="mailbox-notice">{t(notice)}</p>}
     {loading ? <p className="mailbox-empty">{t("m_63ee59a104")}</p> : <>
       {owner && access?.status !== 'active' && <section className="mailbox-panel" aria-labelledby="mailbox-connect-title">
-        <div className="mailbox-panel-head"><span className="mailbox-icon"><Mail size={20} aria-hidden="true" /></span><div><h2 id="mailbox-connect-title">{t("m_28201a8f6c")}</h2><p>mooncci@mooncci.site</p></div></div>
+        <div className="mailbox-panel-head"><span className="mailbox-icon"><Mail size={20} aria-hidden="true" /></span><div><h2 id="mailbox-connect-title">{t("m_28201a8f6c")}</h2><p>mooncci@moooncci.cn</p></div></div>
         <p className="mailbox-explainer">{t("m_4e841d4d0b")}</p>
         <form onSubmit={connect} className="mailbox-form"><label htmlFor="owner-mail-password">{t("m_f438487d7a")}</label><div className="mailbox-inline">
           <input id="owner-mail-password" type="password" autoComplete="off" value={password} onChange={event => setPassword(event.target.value)} minLength={8} maxLength={256} required />
@@ -266,7 +266,7 @@ function MailboxContent() {
         {access?.status === 'revoked' && <p className="mailbox-footnote">{t("m_e00c4b6317")}</p>}
       </section>}
       {!owner && (!access || access.status === 'rejected') && <section className="mailbox-panel" aria-labelledby="mailbox-apply-title"><div className="mailbox-panel-head"><span className="mailbox-icon"><Check size={20} aria-hidden="true" /></span><div><h2 id="mailbox-apply-title">{t("m_8e2cfa2945")}</h2><p>{t("m_0abe073d69")}</p></div></div>
-        <form onSubmit={apply} className="mailbox-form"><label htmlFor="mail-local">{t("m_20c8a1f510")}</label><div className="mailbox-address"><input id="mail-local" value={localPart} onChange={event => setLocalPart(event.target.value)} autoComplete="off" required maxLength={32} placeholder="your-name" /><span>@mooncci.site</span></div>
+        <form onSubmit={apply} className="mailbox-form"><label htmlFor="mail-local">{t("m_20c8a1f510")}</label><div className="mailbox-address"><input id="mail-local" value={localPart} onChange={event => setLocalPart(event.target.value)} autoComplete="off" required maxLength={32} placeholder="your-name" /><span>@moooncci.cn</span></div>
           <p className="mailbox-help">{t("m_9867160539")}</p><label htmlFor="mail-reason">{t("m_c033e6eeed")}</label>
           <textarea id="mail-reason" rows={4} value={reason} onChange={event => setReason(event.target.value)} minLength={10} maxLength={1000} required placeholder={t("m_801b078d6d")} />
           <button className="mailbox-primary" disabled={busy}>{busy ? t("m_18931020ad") : t("m_9cc5e4d81e")}</button></form></section>}

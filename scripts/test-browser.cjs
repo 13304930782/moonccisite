@@ -14,10 +14,12 @@ async function main() {
     if (sql.includes('FROM users')) return [revoked.has(params?.[1]) ? [] : [user]];
     return [{}];
   };
+  db.execute = async () => [{ affectedRows: 1 }];
   const api = express(); api.use(express.json());
   api.use('/api/auth', require('../server/src/routes/auth-cookie'));
   const { createServer } = await import('vite');
-  const vite = await createServer({ server: { host: '127.0.0.1', port: 4192, strictPort: true },
+  const port = Number(process.env.TEST_BROWSER_PORT || 4192);
+  const vite = await createServer({ server: { host: '127.0.0.1', port, strictPort: true },
     plugins: [{ name: 'browser-test-api', configureServer(server) { server.middlewares.use(api); } }] });
   let browser;
   try {
@@ -26,7 +28,7 @@ async function main() {
     const context = await browser.newContext({locale:'zh-CN'});
     const errors = [];
     const page = await context.newPage(); page.on('pageerror', error => errors.push(error.message));
-    const url = 'http://127.0.0.1:4192/test/browser/harness.html';
+    const url = `http://127.0.0.1:${port}/test/browser/harness.html`;
     await page.goto(url);
     await page.waitForFunction(() => document.querySelector('[data-testid=user]')?.textContent === 'anonymous');
     await page.getByRole('button', { name: 'Login', exact: true }).click();

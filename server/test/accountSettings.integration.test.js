@@ -4,7 +4,8 @@ const fs=require('fs');
 const path=require('path');
 test('account profile, email proof, social replacement and retained deleted authors', {skip:process.env.ACCOUNT_INTEGRATION!=='true'}, async t=>{
   const database=`mooncci_qa_account_${process.pid}`;
-  Object.assign(process.env,{DB_HOST:'127.0.0.1',DB_PORT:process.env.TEST_DB_PORT||'33079',DB_USER:'root',DB_PASSWORD:'',DB_NAME:database,JWT_SECRET:'account-settings-test-secret-only-32-chars',SITE_URL:'https://mooncci.site',COOKIE_SECURE:'true',CSRF_TRUSTED_ORIGINS:'https://mooncci.site'});
+  // Account and OAuth rechecks must complete with only the transaction connection available.
+  Object.assign(process.env,{DB_HOST:'127.0.0.1',DB_PORT:process.env.TEST_DB_PORT||'33079',DB_USER:'root',DB_PASSWORD:'',DB_NAME:database,DB_CONNECTION_LIMIT:'1',ACCOUNT_OPERATIONS_ENABLED:'true',JWT_SECRET:'account-settings-test-secret-only-32-chars',SITE_URL:'https://mooncci.site',COOKIE_SECURE:'true',CSRF_TRUSTED_ORIGINS:'https://mooncci.site'});
   const mysql=require('mysql2/promise');
   const setup=await mysql.createConnection({host:'127.0.0.1',port:Number(process.env.DB_PORT),user:'root',password:'',multipleStatements:true});
   await setup.query(`CREATE DATABASE ${database} CHARACTER SET utf8mb4`);await setup.query(`USE ${database}`);
@@ -24,7 +25,7 @@ test('account profile, email proof, social replacement and retained deleted auth
   const app=require('../src/index'),server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
   t.after(async()=>{await new Promise(r=>server.close(r));await db.end();await require('../src/platformDb').end();await setup.query(`DROP DATABASE ${database}`);await setup.end();});
   let seq=0;
-  const req=(url,method='GET',body,cookie=user)=>fetch(`http://127.0.0.1:${server.address().port}/api${url}`,{method,redirect:'manual',headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest',Origin:'https://mooncci.site','X-Forwarded-For':`192.0.2.${++seq%250+1}`,Cookie:cookie},...(body?{body:JSON.stringify(body)}:{})});
+  const req=(url,method='GET',body,cookie=user)=>fetch(`http://127.0.0.1:${server.address().port}/api${url}`,{method,redirect:'manual',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest',Origin:'https://mooncci.site','X-Forwarded-For':`192.0.2.${++seq%250+1}`,Cookie:cookie},...(body?{body:JSON.stringify(body)}:{})});
   const freshCookie=r=>r.headers.getSetCookie().find(c=>c.startsWith('mooncci_token='))?.split(';')[0];
   assert.equal((await req('/account','GET',null,'')).status,401);
   assert.equal((await req(`/admin/users/${id}/settings`)).status,403);
@@ -45,6 +46,9 @@ test('account profile, email proof, social replacement and retained deleted auth
   const form=new FormData();form.append('avatar',new Blob([image],{type:'image/png'}),'avatar.png');
   r=await fetch(`http://127.0.0.1:${server.address().port}/api/account/avatar`,{method:'POST',headers:{'X-Requested-With':'XMLHttpRequest',Origin:'https://mooncci.site',Cookie:user},body:form});assert.equal(r.status,200);const avatar=(await r.json()).user.avatar_url;assert.match(avatar,/^\/api\/uploads\/avatars\/[a-f0-9-]+\.webp$/);
   t.after(()=>fs.promises.unlink(path.join(__dirname,'../uploads/avatars',path.basename(avatar))));
+  identity={sub:'google-fixture-subject'};
+  assert.equal((await req('/auth/google/bind','POST',{credential:'fixture'})).status,200);
+  assert.equal((await db.query('SELECT google_sub FROM users WHERE id=?',[id]))[0][0].google_sub,identity.sub);
   // Replacing a third-party identity is atomic: failed ownership check preserves the old one.
   const config=require('../src/lib/socialConfig');
   await db.query('INSERT INTO oauth_providers(provider,enabled,client_id,secret_cipher) VALUES ("github",1,"fixture",?)',[config.encrypt('secret','github')]);

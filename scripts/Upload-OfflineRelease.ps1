@@ -14,19 +14,20 @@ if ($LASTEXITCODE -ne 0) { throw 'Upload failed; do not deploy the partial file'
 $directoryName = $packageName -replace '\.tar\.gz$', ''
 Write-Host 'Upload complete. Run these commands in the server SSH window:'
 Write-Host @"
-set +e
 bash <<'BASH'
 set -eu
 cd /www/backup
 sha256sum --strict -c $packageName.sha256
-mkdir -p $directoryName
-tar -xzf $packageName -C $directoryName
-nohup bash /www/backup/$directoryName/deploy.sh > /www/backup/$directoryName.log 2>&1 < /dev/null &
-echo "Background deployment started"
+package_dir=`$(mktemp -d /www/backup/$directoryName.XXXXXX)
+tar -xzf $packageName -C "`$package_dir"
+nohup bash "`$package_dir/deploy.sh" > "`$package_dir.log" 2>&1 < /dev/null &
+printf 'Package: %s\nLog: %s\n' "`$package_dir" "`$package_dir.log"
 BASH
-tail -n 40 /www/backup/$directoryName.log
 "@
-Write-Host 'After the deployment log reports exit code 0, run this read-only live check:'
-Write-Host @"
-/opt/mooncci-node-v24.20.0/bin/node /www/backup/$directoryName/verify-live.mjs https://mooncci.site
-"@
+Write-Host 'Replace PACKAGE_DIR and BACKUP_DIR with the values reported by the commands and deploy log.'
+Write-Host 'tail -n 40 PACKAGE_DIR.log'
+Write-Host '/opt/mooncci-node-v24.20.0/bin/node PACKAGE_DIR/verify-live.mjs https://moooncci.cn'
+if ($packageName -match '^mooncci-frontend-') {
+    Write-Host 'To roll back the active frontend release after confirming a failure:'
+    Write-Host 'nohup bash PACKAGE_DIR/deploy.sh --rollback BACKUP_DIR > PACKAGE_DIR.rollback.log 2>&1 < /dev/null &'
+}

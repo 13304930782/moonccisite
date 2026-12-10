@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 test('phase two private data, durable events, mail gating and stale progress',{skip:process.env.ENGAGEMENT_INTEGRATION!=='true'},async t=>{
  const name='mooncci_qa_engagement_'+process.pid;
- Object.assign(process.env,{DB_HOST:'127.0.0.1',DB_PORT:process.env.TEST_DB_PORT||'33079',DB_USER:'root',DB_PASSWORD:'',DB_NAME:name,JWT_SECRET:'engagement-test-secret-not-for-production',SITE_URL:'https://mooncci.site',PUBLISHING_ENABLED:'true',ENGAGEMENT_ENABLED:'true',MAIL_ENABLED:'false',NEWSLETTER_DELIVERY_ENABLED:'false'});
+ Object.assign(process.env,{DB_HOST:'127.0.0.1',DB_PORT:process.env.TEST_DB_PORT||'33079',DB_USER:'root',DB_PASSWORD:'',DB_NAME:name,JWT_SECRET:'engagement-test-secret-not-for-production',SITE_URL:'https://mooncci.site',CSRF_TRUSTED_ORIGINS:'https://mooncci.site',PUBLISHING_ENABLED:'true',ENGAGEMENT_ENABLED:'true',MAIL_ENABLED:'false',NEWSLETTER_DELIVERY_ENABLED:'false'});
  const setup=await require('mysql2/promise').createConnection({host:'127.0.0.1',port:Number(process.env.TEST_DB_PORT||33079),user:'root',multipleStatements:true});
  await setup.query('CREATE DATABASE '+name+' CHARACTER SET utf8mb4');await setup.query('USE '+name);
  await setup.query(fs.readFileSync(path.join(__dirname,'../database/schema.sql'),'utf8'));
@@ -24,6 +24,19 @@ test('phase two private data, durable events, mail gating and stale progress',{s
  t.after(async()=>{await new Promise(r=>server.close(r));await db.end();await require('../src/platformDb').end();await setup.query('DROP DATABASE '+name);await setup.end();});
  const request=(url,method='GET',body,role='user')=>fetch('http://127.0.0.1:'+server.address().port+'/api'+url,{method,headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest',Origin:'https://mooncci.site',Cookie:role?'mooncci_token='+jwt.sign({id:ids[role],sessionStartedAt:Date.now()},process.env.JWT_SECRET):''},...(body?{body:JSON.stringify(body)}:{})});
  const ok=async(...args)=>{const r=await request(...args),body=await r.json();assert.equal(r.status,200,JSON.stringify(body));return body;};
+ // Duplicate in-flight submissions must yield one pending application.
+ assert.equal((await request('/applications','POST',{reason:'字'.repeat(22000)})).status,400);
+ assert.equal((await request('/applications','POST',{reason:{message:'wrong shape'}})).status,400);
+ assert.equal((await request('/applications','POST',{reason:'Already an editor'},'editor')).status,400);
+ const submissions=await Promise.all([request('/applications','POST',{reason:'First application'}),request('/applications','POST',{reason:'Second application'})]);
+ assert.deepEqual(submissions.map(r=>r.status).sort(),[200,400]);
+ for (let n=0;n<2;n++) assert.equal((await request('/applications','POST',{reason:'Already pending'})).status,400);
+ const limited=await request('/applications','POST',{reason:'Exceeds application budget'});
+ assert.equal(limited.status,429);
+ assert.ok(limited.headers.has('retry-after'));
+ assert.equal((await request('/applications','POST',{reason:'Separate account budget'},'editor')).status,400);
+ const [[applications]]=await db.query("SELECT COUNT(*) n FROM editor_applications WHERE user_id=? AND status='pending'",[ids.user]);
+ assert.equal(applications.n,1);
  const [post]=await db.query("INSERT INTO posts(title,slug,content,status,author_id) VALUES ('Reading','reading','## Heading\\nBody','published',?)",[ids.user]);const id=post.insertId;
  await db.query('INSERT INTO article_bookmarks(user_id,post_id) VALUES (?,?)',[ids.user,id]);
  // Migration is idempotent and existing bookmarks survive.

@@ -131,7 +131,7 @@ export default function RegisterPage() {
               name="email"
               id="register-email"
               required
-              maxLength={254}
+              maxLength={120}
               autoComplete="email"
               inputMode="email"
               value={email}

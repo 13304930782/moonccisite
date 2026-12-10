@@ -27,3 +27,34 @@ test('article slug login returns preserve canonical and legacy links without all
  }
  assert.equal(loginDestination('/article/english-slug?token=secret&redirect=https%3A%2F%2Fevil.test#comments'),'/article/english-slug#comments');
 });
+
+test('login returns to current guarded pages and localized discussions',()=>{
+ const backend=require('../server/src/lib/loginDestination');
+ const routes=[
+  '/node-monitor','/account/motion','/account/mailbox','/admin/taxonomy','/admin/ai-settings',
+  '/admin/node-monitor','/admin/festivals','/admin/seo','/admin/mailbox','/admin/mailbox-requests',
+  '/en/article/english-slug#comments-post-4','/en/updates/4#comments-update-4',
+ ];
+ for(const route of routes){
+  assert.equal(loginDestination(route),route);
+  assert.equal(backend.loginDestination(route),route);
+  assert.equal(new URL(authLink('/login',route),'https://local.invalid').searchParams.get('redirect'),route);
+ }
+ for (const route of ['/en/admin/seo','/en/account/mailbox','/admin/unknown','/account/unknown','/en/updates/0']){
+  assert.equal(loginDestination(route),'');
+  assert.equal(backend.loginDestination(route),'');
+ }
+});
+
+test('canonical return paths and fallbacks fit the OAuth state columns',()=>{
+ const backend=require('../server/src/lib/loginDestination');
+ const prefix='/en/article/';
+ const exact=prefix+'a'.repeat(200-prefix.length);
+ const encoded=prefix+'%E4%B8%AD'.repeat(22);
+ for (const check of [loginDestination,backend.loginDestination]) {
+  assert.equal(check(exact),exact);
+  assert.equal(check(exact+'#comments'),exact);
+  assert.equal(check(exact+'a'),'');
+  assert.equal(check(encoded),'');
+ }
+});

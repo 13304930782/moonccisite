@@ -19,7 +19,7 @@ export default function TagsPage() {
               className="project-card"
               to={` /tag/${encodeURIComponent(item.tag)}`.trim()}
             >
-              <h3>{item.tag} ↗</h3>
+              <h3>{item.display_name || item.tag} ↗</h3>
               <p>{item.count}  {t("m_9f115826f3")}</p>
             </Link>
           ))}

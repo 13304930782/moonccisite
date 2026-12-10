@@ -19,7 +19,7 @@ export default function CategoriesPage() {
               className="project-card"
               to={` /category/${encodeURIComponent(item.category)}`.trim()}
             >
-              <h3>{item.category} ↗</h3>
+              <h3>{item.display_name || item.category} ↗</h3>
               <p>{item.count}  {t("m_9f115826f3")}</p>
             </Link>
           ))}

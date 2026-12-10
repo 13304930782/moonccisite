@@ -8,6 +8,7 @@ test('logout expires the same HttpOnly cookie as login, is idempotent and auth r
   const bcrypt = require('bcryptjs');
   const user = { id: 1, username: 'fixture', email: 'logout@example.test', role: 'owner', status: 'active', password_hash: await bcrypt.hash('fixture-password1', 4) };
   t.mock.method(db, 'query', async (sql) => /SELECT/.test(sql) ? [[user]] : [{}]);
+  t.mock.method(db, 'execute', async () => [{ affectedRows: 1 }]);
   const express = require('express');
   const app = express();
   app.use(express.json());

@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { AUTH_COOKIE_NAME } = require('../middleware/auth');
+const { DEFAULT_SITE_ORIGIN } = require('./siteIdentity');
 const AUTH_COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 function signToken(user, sessionStartedAt) {
   return jwt.sign(
@@ -34,7 +35,7 @@ function shouldUseSecureCookie(req) {
   if (process.env.COOKIE_SECURE === 'false') return false;
   if (process.env.COOKIE_SECURE === 'true') return true;
 
-  const siteUrl = process.env.SITE_URL || 'https://mooncci.site';
+  const siteUrl = process.env.SITE_URL || DEFAULT_SITE_ORIGIN;
   return siteUrl.startsWith('https://') || req.secure || req.headers['x-forwarded-proto'] === 'https';
 }
 
