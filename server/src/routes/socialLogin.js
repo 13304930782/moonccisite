@@ -115,9 +115,11 @@ router.post('/google', limiter, async (req, res) => {
       return res.json({ registration_required: true });
     }
     setAuthCookie(req, res, signToken(user, started_at));
+    require('../services/securityEvents').login(req, 'google', 'success', user.id);
     const { publicUser } = require('../lib/authSession');
     res.json({ user: publicUser(user), message: 'Google 登录成功。' });
   } catch (error) {
+    require('../services/securityEvents').login(req, 'google', 'failed');
     res.status(401).json({ message: error.message === 'email_exists' ? '该邮箱已有账号，请先用原方式登录，再到账号绑定页绑定 Google。' : 'Google 登录未完成，请检查账号状态后重试。' });
   }
 });
@@ -372,10 +374,14 @@ async function completeCallback(req, res) {
       await createPending(req, res, provider, config, identity, state);
       return respond('/complete-registration'+(returnTo(state.return_to)!=='/'?'?redirect='+encodeURIComponent(returnTo(state.return_to)):''));
     }
-    if (!state.user_id) setAuthCookie(req, res, signToken(user, Number(state.started_at)));
+    if (!state.user_id) {
+      setAuthCookie(req, res, signToken(user, Number(state.started_at)));
+      require('../services/securityEvents').login(req, provider, 'success', user.id);
+    }
     const target = state.user_id ? '/account/settings?oauth=bound' : returnTo(state.return_to) !== '/' ? returnTo(state.return_to) : ['owner', 'admin', 'editor'].includes(user.role) ? '/admin' : '/';
     respond(target);
   } catch (error) {
+    if (state && !state.user_id) require('../services/securityEvents').login(req, provider, 'failed');
     // Never log authorization codes, secrets, upstream URLs or access tokens.
     const reference = crypto.randomBytes(6).toString('hex');
     const diagnostic = adapters.safeFailure(error, provider, stage, reference);

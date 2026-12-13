@@ -74,6 +74,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       {title:t('SEO 与索引'),to:'/admin/seo',icon:SearchCheck,show:manager},
     ]},
     {id:'system',label:t('系统'),items:[
+      {title:t('访问与安全'),to:'/admin/access-security',icon:ShieldCheck,show:manager},
       {title:t('运行状态'),to:'/admin/runtime',icon:Activity,show:manager},
       {title:t('登录方式'),to:'/admin/login-settings',icon:KeyRound,show:owner},
       {title:t('AI 设置'),to:'/admin/ai-settings',icon:Sparkles,show:owner},

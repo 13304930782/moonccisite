@@ -1,0 +1,62 @@
+# http context, after the existing B2 maps. No change to trust decisions.
+map "$esa_verified:$esa_peer:$realip_remote_addr" $mc_source {
+    default direct;
+    ~^1:1: esa;
+    ~^0:[01]:107\.174\.123\.42$ gateway;
+    ~^0:1: unverified;
+}
+# Do not present an edge peer or a fallback as a verified visitor.
+geo $esa_client $mc_client_edge {
+    default 0;
+    include /etc/nginx/mooncci/includes/esa-peers.geo;
+}
+map "$scheme:$host" $mc_loggable {
+    default 0;
+    "https:moooncci.cn" 1;
+}
+map "$mc_client_edge|$mc_source|$realip_remote_addr|$esa_client" $mc_ip {
+    default $esa_client;
+    ~^1[|] -;
+    ~^0[|]unverified[|] -;
+    ~[|]107\.174\.123\.42$ -;
+    ~^0[|](?:esa|gateway)[|]([^|]+)[|]\1$ -;
+}
+# All values are constants. Never emit the raw URI, query, headers or cookies.
+map $request_uri $mc_route {
+    default other;
+    ~^/(?:\?|$) /;
+    ~^/assets/ /assets/*;
+    ~^/api/health(?:\?|$) /api/health;
+    ~^/api/auth/login/?(?:\?|$) /api/auth/login;
+    ~^/api/auth/ /api/auth/*;
+    ~^/api/admin/ /api/admin/*;
+    ~^/api/uploads/ /api/uploads/*;
+    ~^/api/posts(?:/|\?|$) /api/posts/*;
+    ~^/api/comments(?:/|\?|$) /api/comments/*;
+    ~^/api/ /api/*;
+    ~^/(?:en/)?article/ /article/*;
+    ~^/admin(?:/|\?|$) /admin/*;
+}
+# Only report an exhausted upstream window, never infer a limiter from a path.
+map "$status:$upstream_http_ratelimit_remaining:$upstream_http_ratelimit_policy" $mc_policy {
+    default -;
+    "429:0:3;w=60" 3/60;
+    "429:0:6;w=60" 6/60;
+    "429:0:20;w=60" 20/60;
+    "429:0:30;w=60" 30/60;
+    "429:0:40;w=60" 40/60;
+    "429:0:60;w=60" 60/60;
+    "429:0:120;w=60" 120/60;
+    "429:0:200;w=60" 200/60;
+    "429:0:300;w=60" 300/60;
+    "429:0:6;w=600" 6/600;
+    "429:0:10;w=900" 10/900;
+    "429:0:20;w=900" 20/900;
+    "429:0:30;w=900" 30/900;
+    "429:0:5;w=3600" 5/3600;
+    "429:0:8;w=3600" 8/3600;
+    "429:0:10;w=3600" 10/3600;
+    ~^429: unknown;
+}
+log_format mc_security escape=json
+    '["$request_id",$msec,"$mc_route",$status,$request_time,"$mc_source","$mc_ip","$mc_policy"]';

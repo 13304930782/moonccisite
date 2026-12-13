@@ -1,5 +1,7 @@
 # 宝塔部署说明
 
+访问与安全的独立迁移、源站日志、启用及回滚流程见 [访问与安全部署说明](ops/access-security/README.md)。
+
 ### 周报运行记录与内容筛选（2026-10-18）
 
 此次后端依赖 `202610180001_newsletter_review.sql`，新增 `newsletter_runs` 和 `newsletter_exclusions`，不改历史投递或订阅数据。按范围限定后端发布流程备份数据库、单独审核并执行这一个迁移，再更新 API 与 worker 代码；前端部署包不能代替迁移。离线包须包含新增 `server/src/services/newsletterReview.js`。API 与 worker 都需重启，配置、上传目录及历史 SQL 保留。
