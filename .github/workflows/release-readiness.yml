@@ -1,7 +1,7 @@
 name: Release readiness
 on:
   push:
-    branches: [codex/full-site-audit-20261209]
+    branches: [codex/verify-access-b69d588]
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,6 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: b69d5884e3540c223f7770350295c964e074a99c
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -116,6 +117,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: b69d5884e3540c223f7770350295c964e074a99c
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -135,6 +137,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: b69d5884e3540c223f7770350295c964e074a99c
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -151,7 +154,7 @@ jobs:
       - name: Build, stage and verify the Linux application payload
         shell: bash
         run: |
-          archive="$RUNNER_TEMP/mooncci-paired-${GITHUB_SHA:0:12}.tar.gz"
+          archive="$RUNNER_TEMP/mooncci-paired-b69d5884e354.tar.gz"
           python scripts/build-paired-audit-release.py build "$archive"
           python scripts/build-paired-audit-release.py stage "$archive" "$RUNNER_TEMP/paired-stage"
           node scripts/rehearse-paired-release.mjs "$RUNNER_TEMP/paired-stage"
@@ -181,6 +184,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: b69d5884e3540c223f7770350295c964e074a99c
           persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-node@v4
@@ -197,13 +201,13 @@ jobs:
       - run: npm run build && npm run check:bundle
       - name: Build the manifest-scoped archive for this exact commit
         shell: bash
-        run: python scripts/build-audit-production-release.py "$RUNNER_TEMP/mooncci-production-${GITHUB_SHA:0:12}.tar.gz"
+        run: python scripts/build-audit-production-release.py "$RUNNER_TEMP/mooncci-production-b69d5884e354.tar.gz"
       - name: Rehearse the exact package and roll back using synthetic data
         shell: bash
         run: |
           bash scripts/start-mysql57-qa.sh
           node server/scripts/test-integration.js --prepare-only
-          python scripts/rehearse-production-overlay.py "$RUNNER_TEMP/mooncci-production-${GITHUB_SHA:0:12}.tar.gz" "$GITHUB_SHA" "$RUNNER_TEMP"
+          python scripts/rehearse-production-overlay.py "$RUNNER_TEMP/mooncci-production-b69d5884e354.tar.gz" "b69d5884e3540c223f7770350295c964e074a99c" "$RUNNER_TEMP"
       - uses: actions/upload-artifact@v4
         with:
           name: linux-production-release
