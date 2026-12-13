@@ -48,6 +48,7 @@ const AdminLoginPage = lazy(() => import('./pages/AdminLoginPage'));
 const RegisterPage = lazy(() => loadPage('/register'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
+const AdminAccessSecurityPage = lazy(() => import('./pages/AdminAccessSecurityPage'));
 const AdminRuntimePage = lazy(() => import('./pages/AdminRuntimePage'));
 const AdminAnalyticsPage = lazy(() => import('./pages/AdminAnalyticsPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
@@ -184,6 +185,7 @@ export default function RoutePages(){const location=useLocation();const route=sp
           <Route path="/admin/write" element={<Guard writerOnly><AdminShell><AdminWritePage /></AdminShell></Guard>} />
           <Route path="/admin/media" element={<Guard adminOnly><AdminShell><AdminMediaPage /></AdminShell></Guard>} />
           <Route path="/admin/posts/:id/edit" element={<Guard writerOnly><AdminShell><AdminWritePage /></AdminShell></Guard>} />
+          <Route path="/admin/access-security" element={<Guard adminOnly><AdminShell><AdminAccessSecurityPage /></AdminShell></Guard>} />
           <Route path="/admin/runtime" element={<Guard adminOnly><AdminShell><AdminRuntimePage /></AdminShell></Guard>} />
           <Route path="/admin/analytics" element={<Guard adminOnly><AdminShell><AdminAnalyticsPage /></AdminShell></Guard>} />
           <Route path="/admin/users" element={<Guard adminOnly><AdminShell><AdminUsersPage /></AdminShell></Guard>} />

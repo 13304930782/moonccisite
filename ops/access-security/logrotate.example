@@ -1,0 +1,12 @@
+/var/log/mooncci-access/requests.jsonl {
+    daily
+    rotate 2
+    missingok
+    notifempty
+    create 0640 www-data mooncci
+    nocompress
+    nodateext
+    postrotate
+        /usr/sbin/nginx -s reopen
+    endscript
+}

@@ -1,0 +1,4 @@
+# Include once beside the three current server logs and once inside the
+# location with access_log /dev/null (location logs replace server logs).
+# Leave access_log off locations (RSS feed and mail setup) untouched.
+access_log /var/log/mooncci-access/requests.jsonl mc_security buffer=32k flush=5s if=$mc_loggable;

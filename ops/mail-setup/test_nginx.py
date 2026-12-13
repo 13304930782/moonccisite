@@ -5,6 +5,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 NGINX = os.environ.get('NGINX_BINARY') or shutil.which('nginx')
 
+SITE_ORIGIN = 'https://moooncci.cn'
+
 def port():
     with socket.socket() as s:
         s.bind(('127.0.0.1', 0)); return s.getsockname()[1]
@@ -21,7 +23,7 @@ class Routing(unittest.TestCase):
             cert, key = d/'cert.pem', d/'key.pem'
             subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=mooncci.site', '-addext', 'subjectAltName=DNS:mooncci.site,DNS:autoconfig.mooncci.site,IP:127.0.0.1', '-keyout', str(key), '-out', str(cert)], check=True, capture_output=True)
             cn, us, auto, http, api = [port() for _ in range(5)]
-            backend = subprocess.Popen(['node', '-e', f"require({str(ROOT / 'server/src/index.js')!r}).listen({api}, '127.0.0.1')"], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            backend = subprocess.Popen(['node', '-e', f"require({str(ROOT / 'server/src/index.js')!r}).listen({api}, '127.0.0.1')"], cwd=ROOT, env=dict(os.environ, CORS_ORIGINS=SITE_ORIGIN, CSRF_TRUSTED_ORIGINS=SITE_ORIGIN), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
             self.addCleanup(lambda: (backend.terminate(), backend.communicate(timeout=5)))
             for _ in range(100):
                 try:
@@ -76,7 +78,12 @@ location / {{ return 404; }}
                     status, headers, body = get(p, '/api/mail-setup/profile/not-a-ticket.mobileconfig')
                     self.assertEqual(status, 404); self.assertNotIn(b'SPA', body)
                 for p in [cn, us]:
-                    request = urllib.request.Request(f'https://127.0.0.1:{p}/api/mail-setup/profile', data=b'Privacy.Canary&work@mooncci.site', headers={'Content-Type': 'text/plain', 'X-Requested-With': 'XMLHttpRequest', 'Origin': 'https://mooncci.site'})
+                    request = urllib.request.Request(f'https://127.0.0.1:{p}/api/mail-setup/profile', data=b'Privacy.Canary&work@mooncci.site', headers={'Content-Type': 'text/plain', 'X-Requested-With': 'XMLHttpRequest', 'Origin': SITE_ORIGIN})
+                    denied = urllib.request.Request(request.full_url, data=request.data, headers=dict(request.headers, Origin='https://untrusted.invalid'))
+                    with self.assertRaises(urllib.error.HTTPError) as blocked:
+                        opener.open(denied, timeout=3)
+                    self.assertEqual(blocked.exception.code, 403)
+                    blocked.exception.close()
                     with opener.open(request, timeout=3) as r:
                         import json, plistlib
                         self.assertEqual(r.status, 201); self.assertIn('no-store', r.headers['Cache-Control'])

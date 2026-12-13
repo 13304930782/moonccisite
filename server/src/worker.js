@@ -15,6 +15,7 @@ async function main() {
   const { startElectricityScheduler } = require('./jobs/electricityScheduler');
   const stopContent = startContentScheduler();
   await startElectricityScheduler();
+  const stopAccessSecurity = require('./jobs/accessSecurity').startAccessSecurity();
   await recordState(false);
   // Keep the independent worker alive and fail closed if its dedicated lock connection is lost.
   const heartbeat = setInterval(
@@ -23,6 +24,7 @@ async function main() {
   );
   const shutdown = async () => {
     clearInterval(heartbeat);
+    stopAccessSecurity();
     stopContent();
     await recordState(true);
     await releaseWorkerLease(lease).catch(() => {});

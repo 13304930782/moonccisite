@@ -189,6 +189,7 @@ app.use('/api/admin/electricity', adminElectricityRoutes);
 app.use('/api', require('./routes/account'));
 app.get('/api/operations/config', (_req,res)=>{res.setHeader('Cache-Control','no-store');res.json({enabled:require('./services/loginSessions').enabled()});});
 app.use('/api/account', require('./routes/loginSessions'));
+app.use('/api/admin/access-security', require('./routes/accessSecurity'));
 app.use('/api/admin/operations', require('./routes/operations'));
 app.use('/api/engagement', require('./routes/engagement'));
 app.use('/api/bookmark-folders', require('./routes/bookmarkFolders'));
@@ -222,6 +223,7 @@ if (require.main === module) {
   if (secret.length < 32 || /replace_with|your_secret|change.?me/i.test(secret)) {
     fatal(new Error('JWT_SECRET must be a non-placeholder secret of at least 32 characters'));
   }
+  require('./services/securityEvents').start();
   const httpServer = app.listen(port, process.env.HOST || '127.0.0.1', () => {
     console.log(`server running on ${port}`);
   });

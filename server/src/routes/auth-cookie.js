@@ -117,6 +117,11 @@ router.post('/register', authRateLimit({ name: 'register', windowMs: 60 * 60 * 1
 });
 
 router.post('/login', authRateLimit({ name: 'login', windowMs: 15 * 60 * 1000, max: 10, includeEmail: true }), async (req, res) => {
+  let accountId = null;
+  res.once('finish', () => {
+    const result = {200:'success',401:'failed',403:'disabled',423:'locked',500:'error'}[res.statusCode];
+    if (result) require('../services/securityEvents').login(req, 'password', result, accountId);
+  });
   const sessionStartedAt = Date.now();
   try {
     const email = String(req.body.email || '').trim().toLowerCase();
@@ -128,6 +133,7 @@ router.post('/login', authRateLimit({ name: 'login', windowMs: 15 * 60 * 1000, m
 
     const [rows] = await db.query('SELECT *,locked_until > NOW() AS login_locked FROM users WHERE email=? LIMIT 1', [email]);
     const user = rows[0];
+    accountId = user?.id ?? null;
 
     if (!user) {
       return res.status(401).json({ message: '邮箱或密码错误。' });
