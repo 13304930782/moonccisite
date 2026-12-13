@@ -124,7 +124,7 @@ test('shared shell, content components and theme retain approved bilingual navig
   'src/styles/globals.css':'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391',
   'src/styles/editorial.css':'5f7d5a7d3caaa61dbc9e04806d0cb7398e940596', // Centered subscription form wraps on narrow screens.
   'src/styles/project-card.css':'08306a6737ea3bbf30b5792d54fe0c43a12421b7',
-  'src/app/components/Header.tsx':'67c355b882d2c8cc4f6c450556fcf930162d6922', // Homepage-only festival slot and menu-contained language control.
+  'src/app/components/Header.tsx':'f7a44b34e40db257d3d4c1af868518833118c1b3', // Full-screen mobile navigation and role labels.
   'src/app/components/SiteFooter.tsx':'c4e8a57e3afc1d3fcefc8d6d8c4cb5ad5f837d55', // Status appears on the homepage only.
   'src/app/components/ContentUI.tsx':'5b27506739b3bab98c03a0878a8f6b2f179b890c', // Subscription field uses the floating label.
   // Approved slug URL wiring; card markup and styles are unchanged.
