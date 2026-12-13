@@ -13,11 +13,17 @@ with tempfile.TemporaryDirectory() as d:
     maps=maps.replace('/etc/nginx/mooncci/includes/esa-peers.geo',str(root/'peers.geo')).replace('$scheme:$host','$testscheme:$host')
     site=(base/'site.inc.example').read_text().replace('/var/log/mooncci-access',d).replace(' buffer=32k flush=5s','')
     config=f'''
+pid {root}/logs/nginx.pid;
 daemon off;
 master_process off;
 error_log stderr warn;
 events {{}}
 http {{
+    client_body_temp_path {root}/body;
+    proxy_temp_path {root}/proxy;
+    fastcgi_temp_path {root}/fastcgi;
+    uwsgi_temp_path {root}/uwsgi;
+    scgi_temp_path {root}/scgi;
     map $uri $testscheme {{ default https; /http http; }}
     map $uri $esa_peer {{ default 1; /gateway 0; /direct 0; }}
     map $uri $esa_verified {{ default 1; /bad 0; /direct 0; /gateway 0; }}
