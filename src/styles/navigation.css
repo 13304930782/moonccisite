@@ -80,9 +80,9 @@ body.menu-open .weather-companion,body.rs-visible .weather-companion { visibilit
  }
  .m-panel .language-trigger { border:0; background:transparent; padding:0 4px; color:var(--muted-foreground); }
  .m-account { padding:clamp(12px,2svh,18px) 0; }
- .m-account-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:6px; }
- .m-account-heading h2 { flex:none; }
- .m-account-heading div { text-align:end; overflow-wrap:anywhere; font-size:16px; font-weight:500; line-height:1.4; }
+ .m-account-heading { display:flex; align-items:center; gap:13px; padding:14px 4px; border-bottom:1px solid var(--border); margin-bottom:6px; }
+ .m-account-heading img { width:44px; height:44px; border-radius:50%; object-fit:cover; flex:none; }
+ .m-account-heading div { overflow-wrap:anywhere; font-size:17px; font-weight:600; line-height:1.4; }
  .m-account-heading small { display:block; font-size:13px; font-weight:400; color:var(--muted-foreground); }
  .m-account .m-link svg:last-child { width:16px; height:16px; margin-inline-start:auto; }
  .m-signout { margin-top:auto; border-top:1px solid var(--border); padding-top:8px; }
@@ -95,6 +95,7 @@ body.menu-open .weather-companion,body.rs-visible .weather-companion { visibilit
  .site-header .mobile-navigation { padding-bottom:6px; }
  .site-header .m-panel .navigation-language-row { padding-block:5px; }
  .m-account { padding:8px 0; }
+ .m-account-heading { padding-block:8px; }
  .m-signout { padding-top:4px; }
 }
 @media(max-width:359px) {

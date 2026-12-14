@@ -39,6 +39,7 @@ test('reading controls apply immediately, persist under the existing key, synchr
   const Link=({to,children,...props})=>React.createElement('a',{...props,href:to},children);
   const focus=loadTs('src/app/lib/focusLoop.ts');
   const Header=loadTs('src/app/components/Header.tsx',{
+   '../lib/api':{},
    '../../assets/mobile-navigation.svg?no-inline':'/navigation.svg',
    './Festivals/Entry':{FestivalSlot:()=>null},
    '../lib/floatingPreference':{useNavigationMotion:()=>0},'../context/LocaleContext':{useLocale:()=>({uiLocale:'zh-CN'})},'../lib/motionPreference':motion,

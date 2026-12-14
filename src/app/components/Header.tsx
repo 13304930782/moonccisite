@@ -15,9 +15,10 @@ import navigationIcons from '../../assets/mobile-navigation.svg?no-inline';
 import { useAuth } from '../context/AuthContext';
 import { ThemeToggle } from '../context/ThemeContext';
 import { useSiteSettings } from '../context/SiteSettingsContext';
+import { api } from '../lib/api';
 import { safeImageSrc } from '../lib/safeUrl';
 import { preloadPage } from '../lib/preloadPage';
-import {focusableWithin,loopFocus} from '../lib/focusLoop';
+import {loopFocus} from '../lib/focusLoop';
 import '../../styles/navigation.css';
 const roleNames: Record<string, string> = {
   owner: '站长', admin: '管理员', editor: '编辑', teacher: '教师', user: '普通用户',
@@ -26,6 +27,22 @@ const roleNames: Record<string, string> = {
 // Use a static Lucide sprite to keep lazy route icons out of the initial bundle.
 function MenuIcon({ name }: { name: string }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24"><use href={navigationIcons + '#' + name} /></svg>;
+}
+
+function AccountAvatar({ id, logo }: { id: number; logo: string }) {
+  const [avatar, setAvatar] = useState('');
+  useEffect(() => {
+    api('/account', { cache: 'no-store' }).then(({ user }) => {
+      if (user.id === id) setAvatar(safeImageSrc(user.avatar_url));
+    }).catch(() => {}); // Keep the site image when the profile is unavailable.
+  }, [id]);
+  return <img src={avatar || logo || '/favicon.ico'} alt="" onError={() => setAvatar('')} />;
+}
+
+function rollLine(label: string) {
+  return Array.from(label).map((letter, i) =>
+    <span key={i} style={{transitionDelay: `${i*35}ms`}}>{letter === ' ' ? '\u00a0' : letter}</span>
+  );
 }
 
 export function Header() {
@@ -38,7 +55,7 @@ export function Header() {
   const { user, logout, loggingOut, logoutError } = useAuth();
   const publishing=usePublishing();
   const { data: settings } = useSiteSettings();
-  const brand = settings?.brand || {};
+  const logo = safeImageSrc(settings?.brand.logo_url);
   const [menu, setMenu] = useState(false),
     [search, setSearch] = useState(false),
     [keyword, setKeyword] = useState('');
@@ -71,15 +88,27 @@ export function Header() {
     document.body.classList.toggle('menu-open',menu);
     window.dispatchEvent(new CustomEvent('mooncci:menu-state',{detail:{open:menu}}));
     if(!menu)return;
-    const frame=requestAnimationFrame(()=>{if(menuPanel.current)focusableWithin(menuPanel.current)[0]?.focus({preventScroll:true});});
+    const frame=requestAnimationFrame(()=>{menuPanel.current?.querySelector('a')?.focus({preventScroll:true});});
+    return()=>{cancelAnimationFrame(frame);document.body.classList.remove('menu-open');};
+  },[menu]);
+  useEffect(()=>{
     const keys=(event:KeyboardEvent)=>{
+      if(!menuPanel.current) {
+        if(event.key==='Escape'){closeAccount();setSearch(false);}
+        return;
+      }
       if(event.defaultPrevented || (event.target as Element).closest('.language-menu'))return;
       if(event.key==='Escape'){event.preventDefault();dismissMenu();}
       else if(header.current)loopFocus(event,header.current);
     };
     window.addEventListener('keydown',keys);
-    return()=>{cancelAnimationFrame(frame);window.removeEventListener('keydown',keys);document.body.classList.remove('menu-open');};
-  },[menu]);
+    const outside = (event: PointerEvent) => { if (!(event.target instanceof Element) || !event.target.closest('.nav-disclosure')) closeAccount(); };
+    document.addEventListener('pointerdown', outside);
+    return()=>{
+      window.removeEventListener('keydown',keys);
+      document.removeEventListener('pointerdown',outside);
+    };
+  },[]);
   useEffect(()=>{
     let previous=window.scrollY;
     const update=()=>{const y=window.scrollY;setScrolled(y>8);if((navigationMotion&1)&&!reducedMotion()&&!menu&&!search&&Math.abs(y-previous)>3){setHidden(y>120&&y>previous);previous=y;}else if(!(navigationMotion&1)||reducedMotion()||menu||search)setHidden(false);};
@@ -88,28 +117,17 @@ export function Header() {
   },[navigationMotion,menu,search]);
   const navigate = useNavigate(),
     routerLocation = useLocation();
-  const location={...routerLocation,pathname:splitLocalePath(routerLocation.pathname).pathname};
+  const {pathname}=splitLocalePath(routerLocation.pathname);
   useEffect(() => {
     setMenu(false);
     setSearch(false);
     closeAccount();
-  }, [location.pathname, location.search]);
-  useEffect(() => {
-    function close(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !menuPanel.current) {
-        closeAccount();
-        setSearch(false);
-      }
-    }
-    const outside = (event: PointerEvent) => { if (!(event.target instanceof Element) || !event.target.closest('.nav-disclosure')) closeAccount(); };
-    window.addEventListener('keydown', close);
-    document.addEventListener('pointerdown', outside);
-    return () => { window.removeEventListener('keydown', close); document.removeEventListener('pointerdown', outside); };
-  }, []);
+  }, [pathname, routerLocation.search]);
   const admin =
     user && ['owner', 'admin', 'editor'].includes(user.role)
       ? '/admin'
       : '/admin/editor-apply';
+  const isCurrent = (to: string) => pathname === to || pathname.startsWith(to + '/');
   const links = [
     ['/articles', t("m_7d5a89f6b1"), 'Newspaper'],
     ['/updates', t("m_b067526e73"), 'Clock3'],
@@ -122,7 +140,7 @@ export function Header() {
     ['/account/settings', t("m_c2952a5ffc"), 'UserRound'],
     ['/account/submissions', t("m_aff9ef1e32"), 'FileText'],
   ] as const;
-  const visibleAccountLinks = accountLinks.filter(([to]) => publishing || to !== '/account/submissions');
+  const visibleAccountLinks = publishing ? accountLinks : accountLinks.slice(0, -1);
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -146,16 +164,16 @@ export function Header() {
     <header className={`site-header${scrolled?' is-scrolled':''}${hidden?' nav-auto-hidden':''}`} ref={header}>
       <div className="site-container header-inner">
         <Link className="site-brand" to="/" onClick={menu ? closeMenu : undefined}>
-          {location.pathname === '/' && <FestivalSlot name="logo" />}
-          {safeImageSrc(brand.logo_url) && (
-            <img {...responsiveImage(safeImageSrc(brand.logo_url), true)} width={26} height={26} alt="" />
+          {pathname === '/' && <FestivalSlot name="logo" />}
+          {logo && (
+            <img {...responsiveImage(logo, true)} width={26} height={26} alt="" />
           )}
           <span>mooncci</span>
         </Link>
         <nav className="desktop-nav" aria-label={t("m_9bae680405")}>
           {links.map(([to, label]) => (
-            <Link key={to} to={to} className={location.pathname===to||location.pathname.startsWith(to+'/')?'active':''} aria-current={location.pathname===to||location.pathname.startsWith(to+'/')?'page':undefined} onPointerEnter={() => preloadPage(to)} onFocus={() => preloadPage(to)} onTouchStart={() => preloadPage(to)}>
-              {(navigationMotion&2)&&uiLocale==='zh-CN'&&to!=='https://cuegroveapp.com'?<span className="nav-roll" aria-label={label}><span className="nav-roll-line" aria-hidden="true">{Array.from(label).map((letter,i)=><span key={i} style={{transitionDelay:`${i*35}ms`}}>{letter}</span>)}</span><span className="nav-roll-line nav-roll-alt" aria-hidden="true">{Array.from(({ '/articles':'Articles','/updates':'Updates','/projects':'Projects','/electricity':'Electricity'} as Record<string,string>)[to]||label).map((letter,i)=><span key={i} style={{transitionDelay:`${i*35}ms`}}>{letter===' '?'\u00a0':letter}</span>)}</span></span>:label}
+            <Link key={to} to={to} className={isCurrent(to)?'active':''} aria-current={isCurrent(to)?'page':undefined} onPointerEnter={() => preloadPage(to)} onFocus={() => preloadPage(to)} onTouchStart={() => preloadPage(to)}>
+              {(navigationMotion&2)&&uiLocale==='zh-CN'&&to!=='https://cuegroveapp.com'?<span className="nav-roll" aria-label={label}><span className="nav-roll-line" aria-hidden="true">{rollLine(label)}</span><span className="nav-roll-line nav-roll-alt" aria-hidden="true">{rollLine(({ '/articles':'Articles','/updates':'Updates','/projects':'Projects','/electricity':'Electricity'} as Record<string,string>)[to]||label)}</span></span>:label}
             </Link>
           ))}
         </nav>
@@ -205,8 +223,8 @@ export function Header() {
               <h2 className="m-caption">{t("m_c7ed249504")}</h2>
               {links.map(([to, label, icon, secondary]) => {
                 const current = to === '/articles'
-                  ? /^\/articles?(\/|$)/.test(location.pathname)
-                  : location.pathname === to || location.pathname.startsWith(to + '/');
+                  ? /^\/articles?(\/|$)/.test(pathname)
+                  : isCurrent(to);
                 return (
                   <Link key={to} to={to} className={`m-link${secondary ? ' m-sub' : ''}`}
                     aria-current={current ? 'page' : undefined} onClick={closeMenu}>
@@ -222,8 +240,9 @@ export function Header() {
             {user ? (
               <>
                 <section className="m-account">
+                  <h2 className="m-caption">{t("m_c3d92b20c8")}</h2>
                   <div className="m-account-heading">
-                    <h2 className="m-caption">{t("m_c3d92b20c8")}</h2>
+                    <AccountAvatar key={user.id} id={user.id} logo={logo} />
                     <div><bdi>{user.username}</bdi><small>{t(roleNames[user.role] || roleNames.user)}</small></div>
                   </div>
                   {visibleAccountLinks.map(([to, label, icon]) => (

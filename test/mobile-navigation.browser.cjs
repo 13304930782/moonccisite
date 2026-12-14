@@ -31,11 +31,21 @@ async function check(browser, [width, height, locale, theme, role, label]) {
     if (window === window.top && location.hostname === 'local.test') localStorage.setItem('mooncci-theme', value);
   }, theme);
   let loggedOut = false;
+  let profileRequests = 0;
+  const avatar = '/api/uploads/avatars/account.png';
+  const image = process.env.PREVIEW_AVATAR
+    ? { path: process.env.PREVIEW_AVATAR, contentType: 'image/png' }
+    : { path: 'dist/favicon.ico', contentType: 'image/x-icon' };
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.hostname !== 'local.test') return route.abort();
     const p = url.pathname;
-    if (p.startsWith('/api/image-variants/') || p === '/api/uploads/logo.png') return route.fulfill({ path: 'dist/favicon.ico', contentType: 'image/x-icon' });
+    if (p.startsWith('/api/image-variants/') || p === '/api/uploads/logo.png') return route.fulfill(image);
+    if (p === avatar) return width === 320 ? route.abort() : route.fulfill(image);
+    if (p === '/api/account') {
+      profileRequests++;
+      return route.fulfill({ json: { user: { ...user, avatar_url: width === 375 ? '' : avatar } } });
+    }
     if (p === '/api/auth/logout') loggedOut = true;
     if (p.startsWith('/api/')) {
       const data = {
@@ -61,6 +71,7 @@ async function check(browser, [width, height, locale, theme, role, label]) {
     window.scrollTo(0, 80);
   });
   await page.waitForFunction(() => window.scrollY === 80);
+  assert.equal(profileRequests, 0);
   await page.touchscreen.tap(width - 30, 32);
   await panel.waitFor();
   assert.equal(await page.evaluate(() => scrollY), 80);
@@ -81,11 +92,26 @@ async function check(browser, [width, height, locale, theme, role, label]) {
   assert.equal(await panel.locator('h2').first().textContent(), en ? 'Navigation' : '导航');
   const expected = [prefix + '/articles', prefix + '/updates', prefix + '/projects', '/electricity', 'https://cuegroveapp.com'];
   if (user) {
+    assert.equal(profileRequests, 1);
+    const portrait = panel.locator('.m-account-heading img');
+    const source = width === 375 || width === 320 ? '/api/uploads/logo.png' : avatar;
+    await page.waitForFunction(src => {
+      const img = document.querySelector('.m-account-heading img');
+      return img?.getAttribute('src') === src && img.naturalWidth > 0;
+    }, source);
+    assert.equal(await portrait.evaluate(img => getComputedStyle(img).borderRadius), '50%');
+    const name = await panel.locator('bdi').boundingBox();
+    const photo = await portrait.boundingBox();
+    assert.ok(name.x > photo.x + photo.width);
+    assert.ok((await panel.locator('small').boundingBox()).y > name.y);
     assert.equal(await panel.locator('bdi').textContent(), user.username);
     assert.equal(await panel.locator('small').textContent(), label);
     expected.push(['admin', 'owner', 'editor'].includes(role) ? '/admin' : '/admin/editor-apply', '/account/settings');
     if (publishing) expected.push('/account/submissions');
-  } else expected.push('/login');
+  } else {
+    assert.equal(profileRequests, 0);
+    expected.push('/login');
+  }
   assert.deepEqual(await panel.locator('a').evaluateAll(links => links.map(a => a.getAttribute('href'))), expected);
   if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, width + '.png') });
   if (browser.browserType() === chromium && width === 393) {
