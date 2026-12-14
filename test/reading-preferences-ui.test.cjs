@@ -39,6 +39,8 @@ test('reading controls apply immediately, persist under the existing key, synchr
   const Link=({to,children,...props})=>React.createElement('a',{...props,href:to},children);
   const focus=loadTs('src/app/lib/focusLoop.ts');
   const Header=loadTs('src/app/components/Header.tsx',{
+   '../lib/api':{},
+   '../../assets/mobile-navigation.svg?no-inline':'/navigation.svg',
    './Festivals/Entry':{FestivalSlot:()=>null},
    '../lib/floatingPreference':{useNavigationMotion:()=>0},'../context/LocaleContext':{useLocale:()=>({uiLocale:'zh-CN'})},'../lib/motionPreference':motion,
    'react-router-dom':{useLocation:()=>({pathname:'/article/17',search:''}),useNavigate:()=>()=>{},Link,NavLink:Link},
@@ -52,7 +54,7 @@ test('reading controls apply immediately, persist under the existing key, synchr
   assert.equal(document.querySelector('.m-login').textContent,'登录');assert.equal(document.querySelector('.mobile-theme-row'),null);
   await act(async()=>document.activeElement.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})));
   assert.equal(document.body.classList.contains('menu-open'),false);assert.equal(document.activeElement,menu);
-  await act(async()=>menu.click());await act(async()=>document.querySelector('.m-backdrop').click());assert.equal(document.activeElement,menu);
+  await act(async()=>menu.click());assert.equal(document.querySelector('.m-backdrop'),null);await act(async()=>menu.click());assert.equal(document.activeElement,menu);
  }finally{
   if(root)await act(async()=>root.unmount());await new Promise(resolve=>setTimeout(resolve,0));dom.window.close();
   for(const [key,descriptor]of saved){if(descriptor)Object.defineProperty(global,key,descriptor);else delete global[key];}

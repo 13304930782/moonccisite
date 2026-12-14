@@ -1,11 +1,11 @@
-body.menu-open,body.rs-open { overflow:hidden; }
+html:has(body.menu-open),body.rs-open { overflow:hidden; }
+body.menu-open { overflow:clip; }
 body.menu-open .weather-companion,body.rs-visible .weather-companion { visibility:hidden; }
 @media(max-width:1100px) {
- :root { --nav-h:calc(64px + env(safe-area-inset-top)); }
- .site-header { padding-top:env(safe-area-inset-top); }
+ .site-header { --nav-h:calc(64px + env(safe-area-inset-top)); padding-top:env(safe-area-inset-top); }
  .site-header.is-scrolled { box-shadow:0 1px 0 rgb(0 0 0 / .08); }
  .dark .site-header.is-scrolled,html[data-reading-color=dark] .site-header.is-scrolled,html[data-reading-color=contrast] .site-header.is-scrolled { box-shadow:0 1px 0 rgb(255 255 255 / .08); }
- .site-header .header-inner { position:relative; z-index:3; width:100%; max-width:none; min-height:64px; padding:0 8px 0 20px; gap:0; box-sizing:border-box; }
+ .site-header .header-inner { position:relative; z-index:3; width:100%; max-width:none; min-height:64px; padding:0 max(8px,env(safe-area-inset-right)) 0 max(20px,env(safe-area-inset-left)); gap:0; box-sizing:border-box; }
  .site-header .site-brand { font-size:20px; font-weight:600; letter-spacing:normal; }
  .site-header .site-brand img { width:32px; height:32px; }
  .site-header .desktop-nav,.site-header .header-account { display:none; }
@@ -14,26 +14,97 @@ body.menu-open .weather-companion,body.rs-visible .weather-companion { visibilit
  .site-header .mobile-menu-button { display:inline-flex; }
  .site-header .icon-button,.site-header .icon-button:hover,.site-header .icon-button:active { width:44px; height:44px; padding:0; color:var(--foreground); background:transparent; border:0; box-shadow:none; transform:none; }
  .site-header .icon-button svg { width:20px; height:20px; }
- .m-backdrop { position:fixed; inset:0; top:calc(64px + env(safe-area-inset-top)); z-index:1; background:rgb(0 0 0 / .35); }
- .site-header .m-panel { display:block; position:absolute; left:0; right:0; top:100%; z-index:2; max-height:min(70vh,calc(100dvh - 64px - env(safe-area-inset-top))); overflow:auto; padding:8px 20px 20px; background:var(--card); box-shadow:0 8px 24px rgb(0 0 0 / .08); border:0; }
- .site-header .mobile-navigation { display:block; padding:0; border-top:0; animation:none; }
- .site-header .m-link { display:flex; align-items:center; min-height:48px; padding:0; font-size:17px; color:var(--foreground); text-decoration:none; border:0; background:transparent; }
- .site-header .m-link.is-current { color:var(--primary); }
- .site-header .m-sub { margin-top:12px; }
- .site-header .m-sub .m-link { min-height:44px; font-size:15px; color:var(--muted-foreground); }
- .site-header .m-sub .m-link.is-current { color:var(--primary); }
- .site-header .m-login,.site-header .mobile-account-menu .nav-disclosure summary { display:flex; align-items:center; justify-content:center; min-height:48px; margin-top:16px; padding:0 16px; border:0; border-radius:10px; background:var(--fill); font-size:16px; color:var(--foreground); text-decoration:none; }
- .site-header .mobile-account-menu { display:block; margin:0; padding:0; border:0; }
- .site-header .mobile-account-menu .nav-disclosure summary { max-width:none; width:100%; list-style:none; }
- .site-header .mobile-account-menu .nav-popover { position:static; width:100%; min-width:0; max-width:none; padding:8px 0 0; border:0; box-shadow:none; background:transparent; animation:none; }
- .site-header .mobile-account-menu .nav-popover a,.site-header .mobile-account-menu .nav-popover button { display:flex; align-items:center; min-height:44px; padding:0; border:0; background:transparent; font-size:15px; }
- .site-header :is(.m-link,.m-login,.icon-button,summary):focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+ .site-header:has(.m-panel) {
+   z-index:90;
+   transform:none;
+   transition:none;
+   background:var(--card);
+   box-shadow:none;
+ }
+ .site-header .mobile-menu-button { -webkit-tap-highlight-color:transparent; }
+ .site-header .m-panel {
+   display:block;
+   position:fixed;
+   inset:var(--nav-h) 0 auto;
+   height:calc(100vh - var(--nav-h));
+   height:calc(100dvh - var(--nav-h));
+   box-sizing:border-box;
+   overflow:auto;
+   overscroll-behavior:contain;
+   background:var(--card);
+   color:var(--card-foreground);
+   border-top:1px solid var(--border);
+   scroll-padding-block:8px env(safe-area-inset-bottom);
+ }
+ .m-content {
+   display:flex;
+   flex-direction:column;
+   min-height:100%;
+   padding:16px max(22px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left));
+ }
+ .m-content > * { flex:none; }
+ .site-header .mobile-navigation { display:block; padding:0 0 12px; border:0; animation:none; }
+ .m-caption { margin:0; font-size:13px; line-height:20px; font-weight:500; color:var(--muted-foreground); }
+ .mobile-navigation .m-caption { margin-bottom:6px; }
+ .m-panel .m-link,.m-panel .navigation-language-row > span {
+   display:flex;
+   align-items:center;
+   gap:14px;
+   padding:0 4px;
+   font-size:16px;
+   line-height:1.4;
+   text-decoration:none;
+   color:inherit;
+ }
+ .m-panel .m-link { min-height:48px; min-height:clamp(44px,6.5svh,56px); width:100%; background:transparent; border:0; text-align:start; }
+ .m-panel .m-link svg,.m-panel .navigation-language-row > span svg {
+   width:20px;
+   height:20px;
+   flex:none;
+   fill:none;
+   stroke:currentColor;
+   stroke-width:1.7;
+   stroke-linecap:round;
+   stroke-linejoin:round;
+   color:var(--muted-foreground);
+ }
+ .m-panel .m-sub,.m-signout .m-link { color:var(--muted-foreground); font-size:15px; }
+ .m-panel .m-link[aria-current=page] { color:var(--foreground); font-weight:600; }
+ .m-panel .m-link[aria-current=page] svg { color:inherit; }
+ .m-panel .m-link:active { background:var(--fill); border-radius:8px; }
+ .site-header .m-panel .navigation-language-row {
+   margin:0;
+   padding:10px 0;
+   color:inherit;
+   border-block:1px solid var(--border);
+ }
+ .m-panel .language-trigger { border:0; background:transparent; padding:0 4px; color:var(--muted-foreground); }
+ .m-account { padding:clamp(12px,2svh,18px) 0; }
+ .m-account-heading { display:flex; align-items:center; gap:13px; padding:14px 4px; border-bottom:1px solid var(--border); margin-bottom:6px; }
+ .m-account-heading img { width:44px; height:44px; border-radius:50%; object-fit:cover; flex:none; }
+ .m-account-heading div { overflow-wrap:anywhere; font-size:17px; font-weight:600; line-height:1.4; }
+ .m-account-heading small { display:block; font-size:13px; font-weight:400; color:var(--muted-foreground); }
+ .m-account .m-link svg:last-child { width:16px; height:16px; margin-inline-start:auto; }
+ .m-signout { margin-top:auto; border-top:1px solid var(--border); padding-top:8px; }
+ .m-panel .m-login { margin-top:12px; }
+ .site-header :is(.m-link,.icon-button):focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
  .site-header .header-search { width:100%; padding-inline:20px; }
 }
-@media(max-width:359px) { .site-header .site-brand span { display:none; } }
+@media(max-width:1100px) and (max-height:710px) {
+ .m-content { padding-top:10px; }
+ .site-header .mobile-navigation { padding-bottom:6px; }
+ .site-header .m-panel .navigation-language-row { padding-block:5px; }
+ .m-account { padding:8px 0; }
+ .m-account-heading { padding-block:8px; }
+ .m-signout { padding-top:4px; }
+}
+@media(max-width:359px) {
+ .site-header .header-inner { padding-inline:12px 4px; }
+ .site-header .site-brand { font-size:18px; gap:6px; }
+}
 @media(prefers-reduced-motion:no-preference) {
- html:not([data-reduced-motion=true]) .m-panel { animation:mobile-menu-in 160ms ease-out both; }
- @keyframes mobile-menu-in { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+ html:not([data-reduced-motion=true]) .m-content { animation:menu-content-in 170ms ease-out; }
+ @keyframes menu-content-in { from { opacity:.65; transform:translateY(-6px); } }
 }
 
 /* Motion Prompt #156 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#156 */
