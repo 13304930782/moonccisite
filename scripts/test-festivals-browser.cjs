@@ -252,6 +252,20 @@ const { catalog, defaults, validate, evaluate } = require('../server/src/lib/fes
     assert.equal(await visitor.locator('.christmas-lights').count(), 0);
     await visitor.getByText('开启圣诞庆祝').click();
     await visitor.locator('.christmas-lights').waitFor();
+    await visitor.locator('.winter-charm').waitFor();
+    assert.equal(await visitor.locator('.winter-margins svg:visible').count(), 0);
+    await visitor.setViewportSize({width:1440,height:900});
+    for (const [path, ornaments] of [['updates',['cocoa','scarf']],['projects',['gift','train']]]) {
+      await visitor.goto('http://127.0.0.1:4997/'+path);
+      await visitor.locator('.winter-margins svg').first().waitFor();
+      await visitor.waitForFunction(() => [...document.querySelectorAll('.winter-margins svg > use:last-child')].every(el => el.getBBox().width > 0));
+      assert.deepEqual(await visitor.locator('.winter-margins svg > use:last-child').evaluateAll(nodes => nodes.map(el => el.href.baseVal.split('#')[1])), ornaments);
+      const offset = await visitor.locator('.christmas-link').evaluate(button => {
+        const top = el => { const r = new Range(); r.selectNodeContents(el); return r.getBoundingClientRect().top; };
+        return top(button) - top(button.nextElementSibling);
+      });
+      assert.ok(Math.abs(offset) < 1, 'Christmas footer text must align with neighboring links');
+    }
     assert.deepEqual(errors, []);
     console.log('PASS: owner/admin entry, editor denial, edit/discard/save/reload, failed save retention, private home preview, off preference, navigation cleanup, footer separation and 4 widths in light/dark.');
   } finally {

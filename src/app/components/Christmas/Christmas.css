@@ -427,8 +427,35 @@ html[data-reduced-motion=true] .winter-ball { display: none; }
   78%, 100% { clip-path: polygon(0 61%,0 61%,0 100%,0 100%); }
 }
 
-html.christmas :is(.articles-v2,.article-route)::before,
-html.christmas :is(.articles-v2,.article-route)::after {
+.winter-margins { display: none; }
+.winter-charm {
+  position: absolute;
+  top: 14px;
+  left: calc(50% - 22px);
+  width: 44px;
+  height: 32px;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px #18353520);
+}
+@media (min-width: 1360px) and (min-height: 550px) {
+  .winter-charm { display: none; }
+  .winter-margins { display: contents; }
+  .winter-margins svg {
+    position: fixed;
+    left: 6px;
+    top: 22vh;
+    width: min(138px, 50% - 616px);
+    pointer-events: none;
+  }
+  .winter-margins svg + svg {
+    left: auto;
+    right: 6px;
+    top: 46vh;
+  }
+}
+
+html.christmas .article-route::before,
+html.christmas .article-route::after {
   content: "";
   position: fixed;
   pointer-events: none;
@@ -439,18 +466,13 @@ html.christmas :is(.articles-v2,.article-route)::after {
   left: 0;
   opacity: .86;
 }
-html.christmas :is(.articles-v2,.article-route)::after {
+html.christmas .article-route::after {
   left: auto;
   right: 0;
   top: max(175px, 37vh);
   background-position: right top;
 }
 /* The reading rail moves into the right margin at 1280px. */
-@media (max-width: 1359px) {
-  html.christmas .articles-v2::before, html.christmas .articles-v2::after {
-    content: none;
-  }
-}
 @media (min-width: 1280px) and (max-width: 1359px) {
   html.christmas .article-route::before, html.christmas .article-route::after {
     content: none;

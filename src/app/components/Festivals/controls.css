@@ -34,8 +34,16 @@
   border: 0;
   font: inherit;
   cursor: pointer;
-  min-height: 44px;
-  margin-block: -10px;
+  position: relative;
+  align-self: flex-start;
+  line-height: inherit;
+}
+.footer-links .christmas-link::after {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 44px;
+  transform: translateY(-50%);
 }
 .christmas-link:hover { text-decoration: underline; }
 .christmas-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

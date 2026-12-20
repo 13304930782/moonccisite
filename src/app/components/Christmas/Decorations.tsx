@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n';
 import { createPortal } from 'react-dom';
+import { useLocation } from 'react-router-dom';
+import { splitLocalePath } from '../../lib/locale';
+import keepsakes from './keepsakes.svg';
 import { reducedMotion } from '../../lib/motionPreference';
 import './Christmas.css';
 
@@ -101,6 +104,40 @@ function useTimedFlag(ms: number) {
   return [on, set] as const;
 }
 
+const scenes: Record<string, [string,string]> = {
+  updates: ['cocoa','scarf'], 'updates/detail': ['scarf','cookie'],
+  projects: ['gift','train'], 'projects/detail': ['train','tree'],
+  electricity: ['lantern','tree'], 'node-monitor': ['tree','lantern'],
+  about: ['cookie','cocoa'], links: ['cane','cookie'],
+  archives: ['books','lantern'], articles: ['books','tree'], article: ['tree','books'],
+  series: ['train','books'], 'series/detail': ['books','cocoa'],
+  categories: ['stocking','gift'], category: ['gift','stocking'],
+  tags: ['cane','stocking'], tag: ['stocking','cane'], search: ['lantern','books'],
+  rss: ['bell','letter'], 'mail-setup': ['letter','stocking'], subscription: ['letter','bell'],
+  'early-access': ['gift','bell'], diagnostics: ['lantern','star'],
+};
+
+function Keepsakes({compact = false}: {compact?: boolean}) {
+  const {pathname} = splitLocalePath(useLocation().pathname);
+  const [,section,detail] = pathname.split('/');
+  if (!section) return null;
+  const pair = (detail && scenes[section+'/detail']) || (Object.prototype.hasOwnProperty.call(scenes,section) ? scenes[section] : ['star','scarf']);
+  if (compact) return <svg aria-hidden="true" className="winter-charm" viewBox="0 0 90 64">
+    <use href={keepsakes+'#'+pair[0]} transform="rotate(-7 32 32)"/>
+    <use href={keepsakes+'#'+pair[1]} transform="translate(49 23) scale(.62) rotate(8 32 32)"/>
+  </svg>;
+  if (section === 'article') return null;
+  return <div className="winter-margins" aria-hidden="true">
+    {pair.map((item,i) => <svg key={item} viewBox="0 0 100 130">
+      <use href={keepsakes+'#spark'} x="24" y="27"/>
+      <use href={keepsakes+'#spark'} x="83" y="47"/>
+      <g fill="#92bbbe"><circle cx="60" cy="15" r="2"/><circle cx="12" cy="76" r="2"/><circle cx="72" cy="122" r="2.4"/></g>
+      <path d="M2 106q18-15 43-9 36-7 53 9-47 8-96 0" fill="#a8d1d2" opacity=".55"/>
+      <use href={keepsakes+'#'+item} transform={i ? 'translate(18 42) rotate(6 32 54)' : 'translate(18 42) rotate(-6 32 54)'}/>
+    </svg>)}
+  </div>;
+}
+
 function Lights() {
   const { t } = useI18n();
   const taps = useRef<number[]>([]);
@@ -117,13 +154,14 @@ function Lights() {
   }
   return <>
     <button className="christmas-lights" type="button" aria-pressed={snow}
-      title={t('点击彩灯下雪')} onClick={toggle} />
+      title={t('点击彩灯下雪')} onClick={toggle}><Keepsakes compact /></button>
     {play && <Golem />}
     {snow && createPortal(<div className="christmas-snow" aria-hidden="true" />, document.body)}
   </>;
 }
 
 export default function Decorations({ name }: { name: string }) {
+  if (name === 'interior') return <Keepsakes />;
   if (name === 'lights') return <Lights />;
   if (name === 'hat') return <Olaf />;
   if (name === 'home' || name === 'logo') return <span hidden className={`christmas-${name}`} />;
