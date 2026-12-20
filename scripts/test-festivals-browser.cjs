@@ -262,7 +262,7 @@ const { catalog, defaults, validate, evaluate } = require('../server/src/lib/fes
       assert.deepEqual(await visitor.locator('.winter-margins svg > use:last-child').evaluateAll(nodes => nodes.map(el => el.href.baseVal.split('#')[1])), ornaments);
       const offset = await visitor.locator('.christmas-link').evaluate(button => {
         const top = el => { const r = new Range(); r.selectNodeContents(el); return r.getBoundingClientRect().top; };
-        return top(button) - top(button.nextElementSibling);
+        return top(button) - top(button.closest('nav').querySelector('a'));
       });
       assert.ok(Math.abs(offset) < 1, 'Christmas footer text must align with neighboring links');
     }
