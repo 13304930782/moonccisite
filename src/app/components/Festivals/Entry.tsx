@@ -5,11 +5,12 @@ let Slot: ComponentType<{name: SlotName}> | null = null;
 const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
 export function FestivalSlot({name}: {name: SlotName}) {
   const Component = useSyncExternalStore(subscribe, () => Slot, () => null);
+  const owner = name === 'global' || name === 'interior';
   useEffect(() => {
-    if (name !== 'global' && name !== 'interior') return;
+    if (!owner) return;
     let alive = true;
     import('./Runtime').then(module => { if (alive) { Slot = module.default; listeners.forEach(fn => fn()); } }).catch(() => {});
     return () => { alive = false; Slot = null; listeners.forEach(fn => fn()); };
-  }, [name]);
+  }, [owner]);
   return Component ? <Component name={name}/> : null;
 }

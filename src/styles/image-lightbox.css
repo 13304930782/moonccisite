@@ -15,3 +15,27 @@
 }
 @keyframes image-lightbox-fade { from { opacity:0; } to { opacity:1; } }
 @keyframes image-lightbox-enter { from { opacity:0; transform:scale(.98); } to { opacity:1; transform:scale(1); } }
+
+/* A broken image keeps its layout box and keyboard target. */
+img[data-image-lightbox]:not([data-image-lightbox=""]) {
+  position:relative;
+  min-height:44px;
+  min-width:min(160px,100%);
+  cursor:pointer;
+  background:var(--muted);
+  transform:none !important;
+}
+img[data-image-lightbox]:not([data-image-lightbox=""])::after {
+  content:attr(data-image-lightbox);
+  position:absolute;
+  inset:0;
+  display:grid;
+  place-items:center;
+  background:var(--muted);
+  color:var(--foreground);
+  font-size:16px;
+  font-weight:500;
+  text-decoration:underline;
+  text-underline-offset:4px;
+}
+img[data-image-lightbox][aria-busy=true] { cursor:progress; opacity:.65; }

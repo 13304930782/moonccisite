@@ -1,3 +1,4 @@
+import { ListResourceState } from '../components/ListResourceState';
 import { ProjectsSkeleton } from '../components/ListSkeletons';
 import { useI18n } from '../i18n';
 import { EmptyState } from '../components/DetailUI';
@@ -30,7 +31,7 @@ export default function ProjectsPage() {
       <PageHeading eyebrow="SELECTED WORK" title={t("m_60054f92fe")}>
         <p>{t("m_7a1c361f82")}</p>
       </PageHeading>
-      <ResourceState resource={resource} loadingContent={<ProjectsSkeleton />}>
+      <ListResourceState resource={resource} loadingContent={<ProjectsSkeleton />}>
         {resource.data && (
           <>
             <div className={`project-grid${resource.data.total === 1 ? ' project-grid--single' : ''}`}>
@@ -49,7 +50,7 @@ export default function ProjectsPage() {
             />
           </>
         )}
-      </ResourceState>
+      </ListResourceState>
     </SitePage>
   );
 }

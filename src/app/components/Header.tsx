@@ -15,7 +15,6 @@ import { useAuth } from '../context/AuthContext';
 import { ThemeToggle } from '../context/ThemeContext';
 import { useSiteSettings } from '../context/SiteSettingsContext';
 import { safeImageSrc } from '../lib/safeUrl';
-import { preloadPage } from '../lib/preloadPage';
 import {focusableWithin,loopFocus} from '../lib/focusLoop';
 import '../../styles/navigation.css';
 export function Header() {
@@ -129,7 +128,7 @@ export function Header() {
         </Link>
         <nav className="desktop-nav" aria-label={t("m_9bae680405")}>
           {links.map(([to, label]) => (
-            <Link key={to} to={to} className={location.pathname===to||location.pathname.startsWith(to+'/')?'active':''} aria-current={location.pathname===to||location.pathname.startsWith(to+'/')?'page':undefined} onPointerEnter={() => preloadPage(to)} onFocus={() => preloadPage(to)} onTouchStart={() => preloadPage(to)}>
+            <Link key={to} to={to} className={location.pathname===to||location.pathname.startsWith(to+'/')?'active':''} aria-current={location.pathname===to||location.pathname.startsWith(to+'/')?'page':undefined}>
               {(navigationMotion&2)&&uiLocale==='zh-CN'&&to!=='https://cuegroveapp.com'?<span className="nav-roll" aria-label={label}><span className="nav-roll-line" aria-hidden="true">{Array.from(label).map((letter,i)=><span key={i} style={{transitionDelay:`${i*35}ms`}}>{letter}</span>)}</span><span className="nav-roll-line nav-roll-alt" aria-hidden="true">{Array.from(({ '/articles':'Articles','/updates':'Updates','/projects':'Projects','/electricity':'Electricity'} as Record<string,string>)[to]||label).map((letter,i)=><span key={i} style={{transitionDelay:`${i*35}ms`}}>{letter===' '?'\u00a0':letter}</span>)}</span></span>:label}
             </Link>
           ))}

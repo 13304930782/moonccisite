@@ -124,9 +124,9 @@ test('shared shell, content components and theme retain approved bilingual navig
   'src/styles/globals.css':'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391',
   'src/styles/editorial.css':'5f7d5a7d3caaa61dbc9e04806d0cb7398e940596', // Centered subscription form wraps on narrow screens.
   'src/styles/project-card.css':'08306a6737ea3bbf30b5792d54fe0c43a12421b7',
-  'src/app/components/Header.tsx':'60f971e9a03818f3a036e7db9312057a697df7bf', // Public festival slot and menu-contained language control.
+  'src/app/components/Header.tsx':'6b50487b7b3d8c270c364021849e7fad50b5fa5c', // Global navigation intent replaces per-link preload handlers.
   'src/app/components/SiteFooter.tsx':'9fe297c0ebc5d3a9d58d187d2385e6f4efdab1df', // Seasonal greeting lives in footer navigation.
-  'src/app/components/ContentUI.tsx':'f94c60d7b178cdb29b5e9b8b67c09b8e4949cb0c', // Layout-specific placeholders retain cancellation.
+  'src/app/components/ContentUI.tsx':'c4d8a9ce30d048e1f2b8ca152a1fa2adf0914f11', // Public snapshots and reconnect recovery for failed reads.
   // Pass cover presence in navigation state without changing rendered card markup.
   'src/app/components/BlogCard.tsx':'80b4dffc40cdc862ad391f9b4a4fe87f9d0baca7',
   'src/app/components/ProjectCard.tsx':'715f48daa905fc93832529f9d2f423c349e1e931', // Card uses a thumbnail of the official icon.

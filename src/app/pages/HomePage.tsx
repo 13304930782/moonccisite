@@ -64,7 +64,6 @@ export default function HomePage() {
   const visibleActivity = (activity.data?.items || []).filter((item: any) => item.activity_id !== fallbackNoteId);
   return (
     <div className="neo-page home-v2">
-      <FestivalSlot name="global" />
       <Header />
       <main className="site-container home-main">
         <section className="home-hero">

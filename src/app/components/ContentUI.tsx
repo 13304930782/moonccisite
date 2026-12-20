@@ -44,7 +44,10 @@ export function useResource<T = any>(path: string, enabled = true) {
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   useEffect(() => subscribeSnapshotInvalidation(() => { if (cacheable(path)) { setState({path,data:null}); reload(); } }), [path, reload]);
   useEffect(() => {
-    if (initial.data !== undefined && version === 0) return;
+    if (initial.data !== undefined && version === 0) {
+      if (publicReadPath(path) && initial.data) writeSnapshot(path, initial.data, snapshotGeneration());
+      return;
+    }
     const generation = snapshotGeneration();
     if (!enabled) {
       requestController.current?.abort();
@@ -61,7 +64,7 @@ export function useResource<T = any>(path: string, enabled = true) {
     setState(current => current.path === path ? current : { path, data: snapshot });
     const read = async () => {
       if (articleResourcePath(path)) {
-        const cached = readSnapshot(path);
+        const cached = !version && readSnapshot(path, 5000);
         if (cached) return cached;
         const prefetched = await pendingArticle(path);
         if (controller.signal.aborted) throw new Error('cancelled');
@@ -73,7 +76,7 @@ export function useResource<T = any>(path: string, enabled = true) {
       .then((v) => {
         if (active && (!cacheable(path) || generation === snapshotGeneration())) {
           setState({ path, data: v });
-          if (cacheable(path) && (!articleResourcePath(path) || v?.status === 'published')) {
+          if (cacheable(path) && v !== readSnapshot(path) && (!articleResourcePath(path) || v?.status === 'published')) {
             writeSnapshot(path, v, generation);
           }
         }
@@ -81,6 +84,10 @@ export function useResource<T = any>(path: string, enabled = true) {
       .catch((e) => {
         if (active) {
           setError(e.message);setErrorStatus(e.status||null);
+          // Only retry the still-mounted public read on the next connection.
+          if (cacheable(path) && (e.kind === 'network' || e.kind === 'timeout')) {
+            window.addEventListener('online', reload, {once:true, signal:controller.signal});
+          }
           if ([401, 403, 404].includes(e.status)) {
             deleteSnapshot(path);
             setState({ path, data: null });

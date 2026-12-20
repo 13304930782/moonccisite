@@ -3,10 +3,10 @@ const snapshots = new Map<string, { data: any; time: number }>();
 const subscribers = new Set<() => void>();
 let generation = 0;
 export const snapshotGeneration = () => generation;
-export function readSnapshot(path: string) {
+export function readSnapshot(path: string, maxAge = 30000) {
   const entry = snapshots.get(path);
   if (!entry || Date.now() - entry.time >= 30000) { snapshots.delete(path); return null; }
-  return entry.data;
+  return Date.now() - entry.time < maxAge ? entry.data : null;
 }
 export function writeSnapshot(path: string, data: any, started: number) {
   if (generation !== started) return;

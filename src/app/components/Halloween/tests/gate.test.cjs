@@ -12,16 +12,41 @@ function fixture(inRange,off,storageDenied=false){
   if(name==='./controls.css')return {};
   if(name==='./lifecycle')return {installTheme:()=>()=>{}};
   if(name==='react-router-dom')return {useLocation:()=>({pathname:result.path||'/'})};
-  if(name==='../../lib/api')return {api:async(path,options)=>{result.requests.push({path,options});if(result.fail)throw Error('offline');return {active:result.range?{id:'halloween',label:'万圣节',windowLabel:'2026-10-25 — 2026-11-01',level:'major',options:{header:true,hat:true,home:true,favicon:true,pageAccent:true}}:null,serverTime:'2026-10-25T00:00:00Z',nextCheckAt:'2026-10-25T00:00:05Z'};}};
+  if(name==='../../lib/api')return {api:async(path,options)=>{result.requests.push({path,options});if(result.fail)throw Error('offline');return {active:result.range?{id:'halloween',label:'万圣节',windowLabel:'2026-10-25 — 2026-11-01',level:'major',options:{interior:!!result.interior,header:true,hat:true,home:true,favicon:true,pageAccent:true}}:null,serverTime:'2026-10-25T00:00:00Z',nextCheckAt:'2026-10-25T00:00:05Z'};}};
   if(name==='../Halloween/Decorations'){result.imports++;return {default:({name})=>React.createElement('decoration',{name})};}
   return require(name);
  },localStorage,sessionStorage,events,document,(callback,delay)=>{const id=++serial;timers.set(id,{callback,delay});return id;},id=>timers.delete(id));
- result.render=()=>React.createElement(React.Fragment,null,...['global','home','logo','hat','footer','page'].map(name=>React.createElement(exports.default,{key:name,name})));
+ result.render=(owner='global')=>React.createElement(React.Fragment,null,...['global','home','logo','hat','footer','page'].map(name=>React.createElement(exports.default,{key:name,name:name==='global'?owner:name})));
  return result;
 }
 test('generic runtime SSR is empty; outside season never imports decoration code',async()=>{
  const f=fixture(false,false);assert.equal(renderToString(f.render()),'');assert.equal(f.requests.length,0);let root;
  try{await act(async()=>{root=create(f.render());});assert.equal(root.toJSON(),null);assert.equal(f.imports,0);assert.ok([...f.timers.values()][0].delay>0 && [...f.timers.values()][0].delay<=5000);}finally{await act(async()=>root?.unmount());}assert.equal(f.timers.size,0);
+});
+test('public navigation keeps the same companion and schedule when interior decorations are enabled',async()=>{
+ const f=fixture(true,false);f.interior=true;let root;
+ try {
+  await act(async()=>{root=create(f.render());});
+  const hat=()=>root.root.findAllByType('decoration').find(node=>node.props.name==='hat'), original=hat();
+  assert.ok(original);
+  for(const owner of ['interior','global']){
+   await act(async()=>root.update(f.render(owner)));
+   assert.equal(hat(),original);assert.equal(f.requests.length,1);assert.equal(f.timers.size,1);
+  }
+ }finally{await act(async()=>root?.unmount());}
+});
+test('home-only decorations and private previews stay off interior routes',async()=>{
+ const f=fixture(true,false);let root;
+ try{
+  await act(async()=>{root=create(f.render());});
+  await act(async()=>root.update(f.render('interior')));
+  assert.equal(root.toJSON(),null);
+  f.session.set('mooncci-festival-preview',JSON.stringify({festivalId:'halloween',expiresAt:Date.now()+100000}));
+  await act(async()=>root.update(f.render()));
+  assert.equal(f.requests.at(-1).options.method,'POST');
+  await act(async()=>root.update(f.render('interior')));
+  assert.equal(root.toJSON(),null);assert.equal(f.requests.at(-1).options.method,'GET');
+ }finally{await act(async()=>root?.unmount());}
 });
 test('stored off loads only toggle; enable loads theme and disable unmounts all decorations',async()=>{
  const f=fixture(true,true);let root;try{await act(async()=>{root=create(f.render());});assert.equal(f.imports,0);assert.equal(root.root.findAllByType('decoration').length,0);assert.equal(root.root.findByType('button').props.children,'开启节日装饰');
@@ -73,4 +98,21 @@ test('shared motion observer honors reading preference, visibility, and removes 
  reduced=false;media.dispatchEvent(new Event('change'));assert.equal(changes.at(-1),true);
  doc.hidden=true;doc.dispatchEvent(new Event('visibilitychange'));assert.equal(changes.at(-1),false);
  remove();assert.equal(disconnected,true);const count=changes.length;events.dispatchEvent(new Event('mooncci:motion-change'));media.dispatchEvent(new Event('change'));doc.dispatchEvent(new Event('visibilitychange'));assert.equal(changes.length,count);
+});
+test('hidden pages pause schedule polling, resume once and remove online recovery on teardown',async()=>{
+ const f=fixture(true,false);let root;
+ try {
+  await act(async()=>{root=create(f.render());});
+  assert.equal(f.timers.size,1);
+  f.document.hidden=true;
+  await act(async()=>f.document.dispatchEvent(new Event('visibilitychange')));
+  assert.equal(f.timers.size,0);
+  await act(async()=>f.events.dispatchEvent(new Event('online')));
+  assert.equal(f.requests.length,1);
+  f.document.hidden=false;
+  await act(async()=>f.document.dispatchEvent(new Event('visibilitychange')));
+  assert.equal(f.timers.size,1);assert.equal(f.requests.length,2);
+ }finally{await act(async()=>root?.unmount());}
+ f.events.dispatchEvent(new Event('online'));
+ assert.equal(f.requests.length,2);
 });

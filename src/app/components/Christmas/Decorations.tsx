@@ -64,12 +64,14 @@ function Olaf() {
       next();
     }
     function motion() {
+      el.style.animationPlayState = document.hidden ? 'paused' : '';
+      if (document.hidden) return;
       if (reducedMotion()) {
         el.classList.remove('poses-ready');
         return;
       }
       loadStrip(idle).then(() => {
-        if (stopped || reducedMotion()) return;
+        if (stopped || document.hidden || reducedMotion()) return;
         el.classList.add('poses-ready');
         if (matchMedia('(any-pointer:fine)').matches) prepare('--gaze',lookAround);
         next();
@@ -82,27 +84,36 @@ function Olaf() {
       prepare('--ice',ice);
     }
     motion();
+    document.addEventListener('visibilitychange', motion);
     window.addEventListener('mooncci:motion-change', motion);
     el.addEventListener('animationiteration',advance);
     button.addEventListener('pointerenter',interact);
     button.addEventListener('focus',interact);
+    let frame = 0, pointer = 0;
     function look(e: PointerEvent) {
       if (e.pointerType !== 'mouse' || !el.classList.contains('poses-ready')) return;
       if (!el.style.getPropertyValue('--gaze')) return;
+      pointer = e.clientX;
+      if (!frame) frame = requestAnimationFrame(updateGaze);
+    }
+    function updateGaze() {
+      frame = 0;
       const box = el.getBoundingClientRect();
-      const frame = Math.round(29.5 * (1 + Math.tanh((e.clientX - box.x) / 350)));
-      el.style.setProperty('--look', frame * 100 / 59 + '%');
+      const pose = Math.round(29.5 * (1 + Math.tanh((pointer - box.x) / 350)));
+      el.style.setProperty('--look', pose * 100 / 59 + '%');
       clearTimeout(timer);
       timer = window.setTimeout(() => el.style.removeProperty('--look'), 750);
     }
     window.addEventListener('pointermove', look);
     return () => {
       stopped = true;
+      cancelAnimationFrame(frame);
       clearTimeout(timer);
       el.removeEventListener('animationiteration',advance);
       button.removeEventListener('pointerenter',interact);
       button.removeEventListener('focus',interact);
       window.removeEventListener('pointermove', look);
+      document.removeEventListener('visibilitychange', motion);
       window.removeEventListener('mooncci:motion-change', motion);
     };
   }, []);

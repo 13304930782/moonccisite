@@ -24,8 +24,12 @@ export function RoutePosition({ children }: { children?: ReactNode }) {
     const stop = () => { restoring = false; observer.disconnect(); anchorObserver?.disconnect(); };
     const observer = new ResizeObserver(restore);
     // Body is viewport-height; only the content layer grows when lazy content loads.
-    if (restoring) { restore(); observer.observe(document.querySelector('.moon-app-layer') || document.body); timer = setTimeout(stop, 5000); }
-    else if (location.hash) {
+    if (restoring) {
+      restore();
+      observer.observe(document.querySelector('.moon-app-layer') || document.body);
+      // Slow public lists can take up to the read timeout. User input always wins.
+      timer = setTimeout(stop, 20000);
+    } else if (location.hash) {
       let anchor = '';
       try { anchor = decodeURIComponent(location.hash.slice(1)); } catch { /* Invalid fragments must not break navigation. */ }
       const reveal = () => {
@@ -42,9 +46,10 @@ export function RoutePosition({ children }: { children?: ReactNode }) {
       }
     } else window.scrollTo({ top: 0, behavior: 'instant' });
     window.addEventListener('scroll', save, { passive: true });
+    window.addEventListener('pointerdown', stop, { passive:true });
     window.addEventListener('wheel', stop, { passive: true }); window.addEventListener('touchstart', stop, { passive: true }); window.addEventListener('keydown', stop);
     // Scroll events saved this page before the next page's DOM could clamp scrollY.
-    return () => { clearTimeout(timer); observer.disconnect(); anchorObserver?.disconnect(); window.removeEventListener('scroll', save); window.removeEventListener('wheel', stop); window.removeEventListener('touchstart', stop); window.removeEventListener('keydown', stop); history.scrollRestoration = previous; };
+    return () => { clearTimeout(timer); observer.disconnect(); anchorObserver?.disconnect(); window.removeEventListener('scroll', save); window.removeEventListener('pointerdown', stop); window.removeEventListener('wheel', stop); window.removeEventListener('touchstart', stop); window.removeEventListener('keydown', stop); history.scrollRestoration = previous; };
   }, [location.key, navigation, location.hash]);
   return <PreviousSiteVisit.Provider value={previousVisit}>{children}</PreviousSiteVisit.Provider>;
 }

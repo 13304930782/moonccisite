@@ -18,15 +18,50 @@ export function ImageLightbox({ rootRef }: { rootRef: RefObject<HTMLElement> }) 
     const root = rootRef.current;
     if (!root) return;
     const marked = new Set<HTMLImageElement>();
+    const selector = '.markdown-body img, .project-detail-showcase img, .hero-card img';
+    const retry = english ? 'Retry image' : '重新加载图片';
+    const update = (element: HTMLImageElement) => {
+      if (element.closest('a, button') || !safeImageSrc(element.getAttribute('src'))) return;
+      const failed = element.complete && !element.naturalWidth;
+      const hero = element.closest('.hero-card');
+      if (hero && !failed) {
+        if (marked.delete(element)) reset(element);
+        return;
+      }
+      marked.add(element);
+      element.dataset.imageLightbox = failed ? retry : '';
+      element.tabIndex = 0;
+      element.setAttribute('role', 'button');
+      const action = failed ? retry : english ? 'Enlarge image' : '放大图片';
+      element.setAttribute('aria-label', action + (element.alt ? ': ' + element.alt : ''));
+    };
+    function reset(element: HTMLImageElement) {
+      element.removeAttribute('data-image-lightbox');
+      element.removeAttribute('tabindex');
+      element.removeAttribute('role');
+      element.removeAttribute('aria-label');
+      element.removeAttribute('aria-busy');
+    }
     const refresh = () => {
-      root.querySelectorAll<HTMLImageElement>('.markdown-body img, .project-detail-showcase img').forEach(element => {
-        if (element.closest('a, button') || marked.has(element) || !safeImageSrc(element.getAttribute('src'))) return;
-        marked.add(element);
-        element.setAttribute('data-image-lightbox', '');
-        element.setAttribute('tabindex', '0');
-        element.setAttribute('role', 'button');
-        element.setAttribute('aria-label', `${english ? 'Enlarge image' : '放大图片'}${element.alt ? `: ${element.alt}` : ''}`);
+      root.querySelectorAll<HTMLImageElement>(selector).forEach(element => {
+        if (!marked.has(element)) update(element);
       });
+    };
+    const settled = (event: Event) => {
+      const element = event.target;
+      if (!(element instanceof HTMLImageElement) || !element.matches(selector)) return;
+      element.removeAttribute('aria-busy');
+      update(element);
+    };
+    const reload = (element: HTMLImageElement) => {
+      if (!element.complete || element.hasAttribute('aria-busy')) return;
+      element.setAttribute('aria-busy','true');
+      element.src = element.src;
+    };
+    const reconnect = () => {
+      for (const element of marked) {
+        if (root.contains(element) && element.dataset.imageLightbox && element.getBoundingClientRect().top < innerHeight && element.getBoundingClientRect().bottom > 0) reload(element);
+      }
     };
     const open = (event: Event) => {
       const element = event.target;
@@ -35,10 +70,14 @@ export function ImageLightbox({ rootRef }: { rootRef: RefObject<HTMLElement> }) 
       const src = safeImageSrc(element.currentSrc || element.getAttribute('src'));
       if (!src) return;
       event.preventDefault();
+      if (element.dataset.imageLightbox) return reload(element);
       triggerRef.current = element;
       setImage({ src, alt: element.alt });
       setOpen(true);
     };
+    root.addEventListener('error', settled, true);
+    root.addEventListener('load', settled, true);
+    window.addEventListener('online', reconnect);
     refresh();
     const observer = new MutationObserver(refresh);
     observer.observe(root, { childList: true, subtree: true });
@@ -48,12 +87,10 @@ export function ImageLightbox({ rootRef }: { rootRef: RefObject<HTMLElement> }) 
       observer.disconnect();
       root.removeEventListener('click', open);
       root.removeEventListener('keydown', open);
-      marked.forEach(element => {
-        element.removeAttribute('data-image-lightbox');
-        element.removeAttribute('tabindex');
-        element.removeAttribute('role');
-        element.removeAttribute('aria-label');
-      });
+      root.removeEventListener('error', settled, true);
+      root.removeEventListener('load', settled, true);
+      window.removeEventListener('online', reconnect);
+      marked.forEach(reset);
     };
   }, [rootRef, english]);
 

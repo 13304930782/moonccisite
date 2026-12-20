@@ -1,7 +1,7 @@
 import { snapshotGeneration } from './publicSnapshots';
 import { api, ApiError } from './api';
 // Only the published endpoints already eligible for public snapshots may share work.
-export const publicReadPath = (path: string) => /^\/posts(?:\?|$)/.test(path) || /^\/posts\/meta\/(?:categories|tags)(?:\?|$)/.test(path) || /^\/(now|activity|projects|updates)(?:\?|$|\/[\w-]+(?:\?|$))/.test(path);
+export const publicReadPath = (path: string) => /^\/posts(?:\/archives)?(?:\?|$)/.test(path) || /^\/posts\/meta\/(?:categories|tags)(?:\?|$)/.test(path) || /^\/(now|activity|projects|updates)(?:\?|$|\/[\w-]+(?:\?|$))/.test(path);
 type Flight = { promise: Promise<any>; controller: AbortController; readers: number; done: boolean };
 const flights = new Map<string, Flight>();
 export function publicRead(path: string, signal: AbortSignal) {

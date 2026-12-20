@@ -1,5 +1,5 @@
 import { useI18n } from '../../i18n';
-import {Component, useEffect, useRef, useSyncExternalStore, type ComponentType, type ReactNode} from 'react';
+import {Component, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ComponentType, type ReactNode} from 'react';
 import {finishHomeTheme,takeHomeFestival} from './homeStartup';
 import {api} from '../../lib/api';
 import type {SlotName} from './Entry';
@@ -8,6 +8,7 @@ type Active = {id:string; label:string; windowLabel:string; level:string; option
 type Theme = ComponentType<{name:string; options:Record<string,boolean>; environment:FestivalEnvironment}>;
 const modules: Record<string, () => Promise<{default:Theme;theme:ThemeEffects}>> = {halloween: () => import('../Halloween/Decorations'), christmas: () => import('../Christmas/Decorations')};
 const previewKey = 'mooncci-festival-preview';
+const useClientLayoutEffect = typeof window === 'undefined' || !window.document ? useEffect : useLayoutEffect;
 const listeners = new Set<() => void>();
 const empty = {active:null as Active|null, Theme:null as Theme|null, off:false, preview:false, effects:null as ThemeEffects|null};
 let state = empty;
@@ -22,14 +23,17 @@ class SafeTheme extends Component<{children:ReactNode},{failed:boolean}> {
   static getDerivedStateFromError() {return {failed:true};}
   render() {return this.state.failed ? null : this.props.children;}
 }
-function start(interior: boolean) {
+function start() {
+  let interior: boolean | undefined, previewRequested = false, homeOnly = false;
   let closed = false, generation = 0, timer: ReturnType<typeof setTimeout>, controller: AbortController;
   const refresh = async () => {
     const version = ++generation;
     clearTimeout(timer); controller?.abort(); controller = new AbortController();
+    if (document.hidden) return;
     let preview: {festivalId:string; at:string; expiresAt:number}|null = null;
     if (!interior) try {preview = JSON.parse(sessionStorage.getItem(previewKey) || 'null');} catch {}
     if (preview && (!Number.isFinite(preview.expiresAt) || preview.expiresAt <= Date.now())) {try {sessionStorage.removeItem(previewKey);} catch {} preview = null;}
+    previewRequested = !!preview;
     let delay = 60000;
     const requestedAt = performance.now();
     try {
@@ -39,7 +43,8 @@ function start(interior: boolean) {
         ...(preview ? {body:JSON.stringify({festivalId:preview.festivalId,at:preview.at})} : {}),
       }));
       if (closed || version !== generation) return;
-      const active:Active|null = interior && !result.active?.options.interior ? null : result.active;
+      homeOnly = !!result.active && !result.active.options.interior;
+      const active:Active|null = interior && homeOnly ? null : result.active;
       delay = preview ? Math.min(60000,preview.expiresAt-Date.now()) : Math.min(60000,Date.parse(result.nextCheckAt)-Date.parse(result.serverTime));
       const off = active ? readOff(active.id) : false;
       let Theme:Theme|null = null, effects:ThemeEffects|null = null;
@@ -52,17 +57,31 @@ function start(interior: boolean) {
     } catch {
       if (!closed && version === generation) publish({...empty,preview:!!preview});
     } finally {
-      if (!interior && !closed && version === generation) finishHomeTheme();
-      if (!closed && version === generation) timer = setTimeout(refresh,Number.isFinite(delay) ? Math.max(100,delay-(performance.now()-requestedAt)) : 60000);
+      if (!closed && version === generation) finishHomeTheme();
+      if (!closed && version === generation && !document.hidden) timer = setTimeout(refresh,Number.isFinite(delay) ? Math.max(100,delay-(performance.now()-requestedAt)) : 60000);
     }
   };
-  const visible = () => {if (!document.hidden) void refresh();};
+  const visible = () => {
+    if (document.hidden) clearTimeout(timer);
+    else void refresh();
+  };
   const storage = (event:StorageEvent) => {if (!event.key || event.key === preference(state.active?.id || '')) {preferences.clear();void refresh();}};
-  const events = ['site-settings-updated','mooncci:festivals-updated','mooncci:festival-preview'];
+  const events = ['online','site-settings-updated','mooncci:festivals-updated','mooncci:festival-preview'];
   events.forEach(event => window.addEventListener(event,refresh));
   window.addEventListener('storage',storage); document.addEventListener('visibilitychange',visible);
-  void refresh();
-  return () => {if (!interior) finishHomeTheme(); closed = true;generation++;clearTimeout(timer);controller?.abort();events.forEach(event => window.removeEventListener(event,refresh));window.removeEventListener('storage',storage);document.removeEventListener('visibilitychange',visible);publish(empty);};
+  function navigate(next: boolean) {
+    if (interior === next) return;
+    interior = next;
+    // A private preview never follows the visitor away from the homepage.
+    let preview = false;
+    if (!next) try {preview = !!sessionStorage.getItem(previewKey);} catch {}
+    if (generation && !preview && !previewRequested && !state.preview && !homeOnly &&
+        (!state.active || state.active.options.interior)) return;
+    publish(empty);
+    void refresh();
+  }
+  function stop() {finishHomeTheme(); closed = true;generation++;clearTimeout(timer);controller?.abort();events.forEach(event => window.removeEventListener(event,refresh));window.removeEventListener('storage',storage);document.removeEventListener('visibilitychange',visible);publish(empty);}
+  return {navigate, stop};
 }
 import './controls.css';
 let greeted = '';
@@ -106,7 +125,13 @@ export default function Slot({name}: {name:SlotName}) {
   const { t } = useI18n();
   const current = useSyncExternalStore(subscribe,() => state,() => empty);
   const owner = name === 'global' || name === 'interior';
-  useEffect(() => owner ? start(name === 'interior') : undefined,[name,owner]);
+  const runtime = useRef<ReturnType<typeof start> | null>(null);
+  useClientLayoutEffect(() => {
+    if (!owner) return;
+    runtime.current = start();
+    return () => { runtime.current?.stop(); runtime.current = null; };
+  }, [owner]);
+  useClientLayoutEffect(() => runtime.current?.navigate(name === 'interior'), [name]);
   const {active,Theme,off,preview,effects} = current;
   useEffect(() => {
     if (!owner || !effects || off) return;

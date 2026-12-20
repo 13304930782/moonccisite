@@ -1,3 +1,4 @@
+import { ListResourceState } from './ListResourceState';
 import { useI18n } from '../i18n';
 import { useEffect } from 'react';
 import '../../styles/content-discovery.css';
@@ -6,7 +7,7 @@ import {useSearchParams} from 'react-router-dom';
 import {Pagination,PageData} from './ContentUI';
 import { PostListSkeleton } from './ListSkeletons';
 import { BlogCard } from "./BlogCard";
-import { ResourceState, useResource } from "./ContentUI";
+import { useResource } from "./ContentUI";
 
 export function PostResults({
   path,
@@ -37,7 +38,7 @@ export function PostResults({
   },[resource.loading,resource.error,resource.data,page,params,setParams]);
 
   return (
-    <ResourceState resource={resource} loadingContent={<PostListSkeleton />}>
+    <ListResourceState resource={resource} loadingContent={<PostListSkeleton />}>
       {resource.data && <p className="muted" role="status">{t("m_76e547a8fa")} {resource.data.total}  {t("m_9f115826f3")}</p>}
       {!posts.length && <div className="quiet-state"><p>{t(empty)}</p>{emptyAction}</div>}
       <div className="post-grid discovery-results">
@@ -70,6 +71,6 @@ export function PostResults({
         })}
       </div>
       {resource.data && resource.data.total>0 && <Pagination data={resource.data} onPage={changePage}/> }
-    </ResourceState>
+    </ListResourceState>
   );
 }

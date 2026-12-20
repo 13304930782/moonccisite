@@ -24,6 +24,7 @@ const activityPath = (page: number, type: string) => `/activity?page=${page}&typ
 export default function UpdatesPage() {
   const { t } = useI18n();
   const [params] = useSearchParams();
+  const { contentLocale } = useLocale();
   const navigate = useNavigate();
   const location = useLocation();
   const type = filters.some(([key]) => key === params.get('type')) ? params.get('type') || '' : '';
@@ -108,7 +109,7 @@ export default function UpdatesPage() {
     </div></div>
     </div>
     <div ref={list} className="updates-list-space" style={{ minHeight: minHeight || undefined }}>
-      <UpdatesFeed type={type} page={page} onMore={() => change(type, page + 1)} onFirst={() => change(type, 1)} />
+      <UpdatesFeed key={contentLocale} type={type} page={page} onMore={() => change(type, page + 1)} onFirst={() => change(type, 1)} />
     </div>
   </SitePage>;
 }
@@ -145,9 +146,10 @@ function UpdatesFeed({ type, page, onMore, onFirst }: { type: string; page: numb
       for (let number = 1; number < page; number++) {
         if (pages[number]) continue;
         const path = localeResource(activityPath(number, type), contentLocale);
-        const data = readSnapshot(path) || await publicRead(path, controller.signal) as PageData<UpdateActivity>;
+        const cached = readSnapshot(path);
+        const data = cached || await publicRead(path, controller.signal) as PageData<UpdateActivity>;
         if (controller.signal.aborted || version !== requestVersion.current || generation !== snapshotGeneration()) return;
-        writeSnapshot(path, data, generation);
+        if (!cached) writeSnapshot(path, data, generation);
         setCache(previous => ({ ...previous, [scope]: { ...previous[scope], [number]: data } }));
       }
     }

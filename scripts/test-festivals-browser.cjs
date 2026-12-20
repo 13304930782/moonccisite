@@ -54,6 +54,7 @@ const { catalog, defaults, validate, evaluate } = require('../server/src/lib/fes
         } else if (path === '/api/publishing/config' || path === '/api/engagement/config') body = { enabled: true };
         else if (path === '/api/engagement/notifications/unread') body = { unread: 0 };
         else if (path === '/api/admin/stats') body = { posts: 0, users: 1, comments: 0, bannedWords: 0 };
+        else if (path === '/api/posts' && new URL(request.url()).searchParams.get('format') === 'paged') body = { items: [], total: 0, page: 1, pageSize: 12 };
         else if (['/api/posts', '/api/categories', '/api/tags'].includes(path)) body = [];
         await route.fulfill({ json: body });
       });
@@ -265,6 +266,16 @@ const { catalog, defaults, validate, evaluate } = require('../server/src/lib/fes
     await fast.waitForFunction(() => getComputedStyle(document.querySelector('.olaf')).backgroundImage.includes('olaf-dance-'),null,{timeout:8000});
     assert.equal(loaded.filter(path => path.endsWith('/festivals/active')).length,1);
     assert.ok(!loaded.some(path => /olaf-(display|shake|throw)-/.test(path)));
+    const original = await fast.locator('.olaf').elementHandle();
+    await fast.getByRole('navigation', { name: '主导航', exact: true }).getByRole('link', { name: '文章', exact: true }).click();
+    await fast.locator('.winter-margins').waitFor({state:'attached'});
+    assert.equal(await fast.locator('.christmas-home').count(), 0);
+    assert.ok(await original.evaluate(node => node.isConnected));
+    await fast.locator('.site-header .site-brand').click();
+    await fast.locator('.christmas-home').waitFor({state:'attached'});
+    assert.equal(await fast.locator('.winter-margins').count(), 0);
+    assert.ok(await original.evaluate(node => node.isConnected));
+    assert.equal(loaded.filter(path => path.endsWith('/festivals/active')).length,1);
     await fast.close();
     const visitor = await makePage('user');
     await visitor.goto('http://127.0.0.1:4997/');
