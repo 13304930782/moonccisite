@@ -16,6 +16,7 @@ async function boot(storage) {
   Object.defineProperty(window,'sessionStorage',{get:()=>typeof storage==='function'?storage():storage});
   window.location={pathname:'/',reload:()=>{reloads++}};
   const requireEntry=name=>{
+    if(name.endsWith('/Festivals/homeStartup'))return {prepareHomeFestival(){}};
     if(name.endsWith('/recoverableChunk'))return {isChunkErrorHandled:error=>!!error&&typeof error==='object'&&handled.has(error)};
     if(name.endsWith('/i18n'))return {ensureMessages:async()=>{}};
     if(i18nFixture(name))return i18nFixture(name);
