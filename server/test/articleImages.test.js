@@ -35,3 +35,20 @@ test('cover descriptions use only active local media and skip duplicate or missi
  }});
  assert.deepEqual(posts.map(p=>p.cover_alt),['snow',undefined,undefined,undefined]);
 });
+
+test('external sizes are scoped to published language and exact URLs without remote I/O',async()=>{
+ const {externalDimensions,publishedDimensions}=require('../src/lib/articleImages');
+ const {snapshot}=require('../src/lib/articleRevisions');
+ const {payload}=require('../src/lib/articlePublishing');
+ const url='https://images.example/a.png?v=2&lang=en',size={width:320,height:780};
+ const content='<img src="'+url.replace('&','&amp;')+'">';
+ const input={[url]:size,'https://hidden.example/b.png':size};
+ const expected={[url]:size};
+ const saved=payload({content,external_dimensions:input});
+ assert.deepEqual(snapshot(saved).external_dimensions,expected);
+ assert.deepEqual(externalDimensions(content,{[url]:{width:1.4,height:600}}),{});
+ assert.deepEqual(externalDimensions('deleted',input),{});
+ const db={query:async(sql,args)=>{assert.match(sql,/kind='publish'/);assert.deepEqual(args,[14,'en']);return [[{sizes:JSON.stringify(input)}]]}};
+ assert.deepEqual(await publishedDimensions({content,id:14,status:'published',content_locale:'en'},db),expected);
+ assert.deepEqual(await publishedDimensions({content,id:14,status:'draft'},{}),{});
+});

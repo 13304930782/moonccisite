@@ -9,3 +9,10 @@ test('local dimensions preserve aspect ratio; query strings work and old respons
  assert.deepEqual(dimensionsFor('/api/uploads/a.webp'),{});
  for(const size of [{width:0,height:30},{width:Infinity,height:4},{width:1.5,height:2},{width:'400',height:900}])assert.deepEqual(dimensionsFor('/api/uploads/a.webp',{'/api/uploads/a.webp':size}),{});
 });
+
+test('external images use exact metadata only',()=>{
+ const url='https://cdn.example/image.png?v=1', size={width:320,height:640};
+ assert.deepEqual(dimensionsFor(url,{[url]:size}),size);
+ assert.deepEqual(dimensionsFor(url+'2',{[url]:size}),{});
+ assert.deepEqual(dimensionsFor(url,{[url]:{...size,width:-1}}),{});
+});

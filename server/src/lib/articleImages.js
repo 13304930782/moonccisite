@@ -1,4 +1,24 @@
-// Only enrich local upload references. Never fetch URLs or expose the media list.
+// Only accept bounded dimensions for exact external URLs in this document.
+function externalDimensions(content, input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
+  const text = String(content || '').replaceAll('&amp;', '&');
+  const entries = Object.keys(input).slice(0,200).sort();
+  const out = {};
+  for (const src of entries) {
+    const {width,height} = input[src] || {};
+    if (src.length > 2048 || !/^https?:\/\/[^\s<>"']+$/i.test(src) || !text.includes(src)) continue;
+    if ([width,height].every(n => Number.isInteger(n) && n>0 && n<=100000)) out[src]={width,height};
+  }
+  return out;
+}
+
+// Use only published metadata for this article and language. No remote requests.
+async function publishedDimensions(post,db) {
+  if (post.status !== 'published' || !post.id || !/https?:\/\//i.test(post.content)) return {};
+  const [[row]]=await db.query("SELECT JSON_EXTRACT(payload,'$.external_dimensions') AS sizes FROM article_revisions WHERE post_id=? AND locale=? AND kind='publish' ORDER BY id DESC LIMIT 1",[post.id,post.content_locale || 'zh-CN']);
+  return externalDimensions(post.content,typeof row?.sizes==='string'?JSON.parse(row.sizes):row?.sizes);
+}
+
 const LOCAL_IMAGE = /(?:^|[\s(<"'])\/api\/uploads\/([a-zA-Z0-9][a-zA-Z0-9._-]{0,254})(?=$|[\s)?#>"'])/g;
 async function articleImageDimensions(post, db) {
   const names = new Set();
@@ -40,4 +60,4 @@ async function addCoverAlt(posts, db) {
     console.warn('[posts/cover-alt]', error.code || 'unavailable');
   }
 }
-module.exports = { articleImageDimensions, addCoverAlt };
+module.exports = { articleImageDimensions, addCoverAlt, externalDimensions, publishedDimensions };

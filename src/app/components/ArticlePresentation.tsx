@@ -29,6 +29,9 @@ export function ArticlePresentation({ post, preview = false, views = null,progre
   const old=isArticleOld(post.updated_at || post.published_at || post.created_at,now);
   const headings = useMemo(()=>headingsFor(content,2).filter(h=>h.level===2||h.level===3),[content]);
   const cover=safeImageSrc(post.cover_image),[palette,setPalette]=useState<{src:string;value:string}|null>(null);
+  useEffect(() => {
+    if (preview) articleRef.current?.querySelectorAll<HTMLImageElement>('.markdown-body img[src^="https://"],.markdown-body img[src^="http://"]').forEach(img => { img.loading='eager'; });
+  },[preview,content]);
   const thumbnail = cover && responsiveImage(cover).src;
   useEffect(() => {
     const image = articleRef.current?.querySelector<HTMLImageElement>('.hero-card img');

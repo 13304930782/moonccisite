@@ -205,11 +205,13 @@ router.get('/:id', async (req, res) => {
     return res.status(404).json({ message: 'Not found' });
   }
 
+  const localized=await translations.publicPost(db,rows[0],req.query.locale);
   // Optional display metadata is read only after the existing visibility check.
   let image_dimensions = {};
-  try { image_dimensions = await require('../lib/articleImages').articleImageDimensions(rows[0], db); }
+  try { image_dimensions = await require('../lib/articleImages').articleImageDimensions(localized, db); }
   catch (error) { console.warn('[posts/image-dimensions]', error.code || 'unavailable'); }
-  const localized=await translations.publicPost(db,rows[0],req.query.locale);
+  try { Object.assign(image_dimensions,await require('../lib/articleImages').publishedDimensions(localized, db)); }
+  catch (error) { console.warn('[posts/external-dimensions]', error.code || 'unavailable'); }
   if (localized.status === 'published') await require('../lib/articleImages').addCoverAlt([localized],db);
   res.json({ ...withCoverCrop({...localized,slug:displayArticleSlug(localized.slug)}), image_dimensions });
 });

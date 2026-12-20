@@ -9,6 +9,8 @@ function payload(input={}) {
   const p=Object.fromEntries(keys.map(k=>[k,String(input[k]??'')]));
   p.aside=String(input.aside??'').trim()||null;
   if(p.aside && Array.from(p.aside).length>40)throw error('旁白不能超过 40 字。');
+  const sizes=require('./articleImages').externalDimensions(input.content,input.external_dimensions);
+  if(Object.keys(sizes).length) p.external_dimensions=sizes;
   p.cover_crop=coverCropForInput(input,p.cover_image);
   p.tags=Array.isArray(input.tags)?input.tags.map(String).map(x=>x.trim()).filter(Boolean).slice(0,20):[];
   p.summary_mode=input.summary_mode==='ai'?'ai':input.summary_mode==='manual'?'manual':'';

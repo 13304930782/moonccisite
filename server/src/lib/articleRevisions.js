@@ -6,6 +6,8 @@ function snapshot(input = {}) {
   out.slug=require('./articleSlug').displayArticleSlug(out.slug);
   let tags = input.tags; if (typeof tags === 'string') { try { tags = JSON.parse(tags); } catch { tags = []; } }
   out.tags = Array.isArray(tags) ? tags.map(String) : [];
+  const sizes=require('./articleImages').externalDimensions(input.content,input.external_dimensions);
+  if(Object.keys(sizes).length) out.external_dimensions=sizes;
   out.cover_crop = readCoverCrop(input.cover_crop,input.cover_image);
   return out;
 }
