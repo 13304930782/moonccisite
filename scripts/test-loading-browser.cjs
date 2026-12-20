@@ -27,7 +27,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),{chrom
  // A delayed session restore must not replace published content with a second loader.
  const visitor=await browser.newPage({locale:'zh-CN'});
  visitor.setDefaultTimeout(8000);
- let restore,reads=0;
+ const post={id:14,status:'published',slug:'test-article',title:'Cities: Skylines II 都市天际线2 进阶Mod推荐',aside:'一段简短的旁白',summary:'text',cover_image:'/favicon.ico',tags:[],created_at:'2026-12-19',content:'Example',available_locales:['zh-CN','en']};
+ let restore,showArticle,reads=0;
+ const articleReady=new Promise(resolve=>{showArticle=resolve;});
  const session=new Promise(resolve=>{ restore=resolve; });
  await visitor.route('**/api/**',async route=>{
    const path=new URL(route.request().url()).pathname;
@@ -35,8 +37,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),{chrom
    if(path==='/api/auth/session'){await session; json={user:{id:2,username:'Visitor',role:'user'}};}
    if(path==='/api/settings/site')json={brand:{},hero:{},footer:{},weather:{enabled:false}};
    if(path==='/api/now'){reads++;json={content:'Visible while signing in',updated_at:'2026-12-19'};}
-   if(path==='/api/posts')json=[{id:14,status:'published',slug:'test-article',title:'cover',summary:'text',cover_image:'/favicon.ico',tags:[],created_at:'2026-12-19'}];
-   if(path.startsWith('/api/posts/'))return;
+   if(path==='/api/posts')json=[post];
+   if(path==='/api/posts/test-article'){await articleReady;json=post;}
+   if(path.includes('/discovery'))json={related:[],previous:null,next:null};
+   if(path.includes('/series/article/'))json=null;
+   if(path.includes('comments'))json=[];
    await route.fulfill({json});
  });
  await visitor.goto('http://127.0.0.1:4999/',{waitUntil:'domcontentloaded'});
@@ -49,10 +54,21 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),{chrom
  await visitor.locator('.home-post-row').first().click();
  const cover=visitor.locator('.article-loading-cover');
  await cover.waitFor();
+ const boxes=new Map();
  for(const width of [1440,390]){
    await visitor.setViewportSize({width,height:900});
-   const box=await cover.boundingBox();
+   const box=await cover.boundingBox();boxes.set(width,box);
    assert.ok(Math.abs(box.width/box.height-(width>600?16/9:4/3))<0.01);
+ }
+ showArticle();
+ const hero=visitor.locator('.article-presentation .hero-card');
+ await hero.waitFor();
+ await visitor.evaluate(()=>document.fonts.ready);
+ for(const width of [390,1440]){
+   await visitor.setViewportSize({width,height:900});
+   const before=boxes.get(width),after=await hero.boundingBox();
+   console.log(width,before,after);
+   for(const key of ['x','y','width','height'])assert.ok(Math.abs(before[key]-after[key])<1, key+' at '+width);
  }
  await visitor.close();
  assert.deepEqual(errors,[]);console.log('PASS: article bounded loading/error, cancel/retry, compact home loading, desktop/mobile light/dark.');

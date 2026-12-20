@@ -24,3 +24,9 @@
 .rich-text-body .rich-youtube figcaption { text-align: center; font-size: 13px; margin-top: 8px; }
 .rich-text-body .rich-youtube figcaption a { display: inline-flex; align-items: center; min-height: 44px; }
 .youtube-device-placeholder { aspect-ratio: 16 / 9; display: grid; place-items: center; background: var(--muted); color: var(--muted-foreground); border-radius: 8px; font-size: 14px; }
+
+/* Legacy remote images lack intrinsic dimensions. Only reserve standalone figures. */
+.markdown-body img[width]:not([height]) { aspect-ratio:auto 16 / 9; }
+.markdown-body :is(p,figure) > img.skeleton-shimmer:only-child:not([width]) {
+  width:100%; aspect-ratio:16 / 9; object-fit:contain;
+}

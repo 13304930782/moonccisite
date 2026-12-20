@@ -1,3 +1,15 @@
+/* Older desktop browsers lack the stable gutter already used by the root. */
+@supports not (scrollbar-gutter: stable) {
+  @media (pointer:fine) { html { overflow-y:scroll; } }
+}
+@media (min-width:1101px) {
+  .site-header .header-account { flex:none; width:7em; text-align:right; }
+  .site-header .header-account:lang(en) { width:9em; }
+  .header-account > a,.header-account summary {
+    display:block; line-height:44px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .header-account .nav-popover { top:100%; text-align:left; }
+}
 body.menu-open,body.rs-open { overflow:hidden; }
 body.menu-open .weather-companion,body.rs-visible .weather-companion { visibility:hidden; }
 @media(max-width:1100px) {

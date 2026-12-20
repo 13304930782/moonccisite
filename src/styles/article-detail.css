@@ -158,3 +158,13 @@
 
 .article-presentation .detail-title,.article-route .article-neighbors a,.article-route .article-related a { overflow-wrap:anywhere; }
 .article-presentation .toc-entry-title { min-width:0; overflow-wrap:anywhere; }
+
+.article-presentation .hero-card.skeleton-shimmer::before {
+  content:""; position:absolute; inset:-12px; pointer-events:none;
+  background:var(--cover-preview,none) center / cover; filter:blur(10px);
+}
+.article-presentation .hero-card img { position:relative; }
+.article-presentation .hero-card.skeleton-shimmer img { opacity:0; }
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-reduced-motion=true]) .article-presentation .hero-card:not(.skeleton-shimmer) img { transition:opacity 180ms ease-out; }
+}

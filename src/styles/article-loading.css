@@ -5,7 +5,24 @@
 .article-loading-controls,.article-loading-meta { display:flex; align-items:center; }
 .article-loading-controls { justify-content:space-between; height:44px; }
 .article-loading-controls .skeleton-shimmer { width:80px; height:30px; border-radius:999px; }
-.article-loading-title { width:84%; height:45px; margin:24px auto 14px; }
+/* Keep the real text metrics while only painting the loading bars. */
+.article-loading-languages { display:grid; place-items:center; height:44px; margin-top:16px; }
+.article-loading-languages span { width:min(200px,72%); height:16px; }
+.article-loading-title,.article-loading-aside {
+  color:transparent; user-select:none; overflow-wrap:anywhere; text-align:center;
+  mask-image:repeating-linear-gradient(transparent 0 .15lh, black .15lh .85lh, transparent .85lh 1lh);
+}
+.article-loading-title {
+  margin:24px auto 0; font-size:36px; line-height:1.25; font-weight:600;
+  letter-spacing:-.01em; text-wrap:balance; line-break:strict;
+}
+.article-loading-title:empty { width:84%; height:1.25em; }
+.article-loading-aside { margin:12px auto 0; max-width:680px; font-size:14px; line-height:1.6; }
+.article-loading-meta { margin-top:14px; }
+.article-loading:not(:has(.article-loading-cover)) .article-loading-heading {
+  width:min(900px,calc(100vw - 48px)); position:relative; left:50%; transform:translateX(-50%);
+}
+.article-loading:not(:has(.article-loading-cover)) .article-loading-controls { max-width:var(--col); margin-inline:auto; }
 .article-loading-meta { justify-content:center; gap:12px; height:28px; }
 .article-loading-meta .skeleton-shimmer:first-child { width:24px; height:24px; border-radius:50%; }
 .article-loading-meta span:last-child { width:min(70%,260px); height:16px; }
@@ -16,10 +33,11 @@
 .article-loading-body .article-loading-controls { margin-bottom:16px; }
 .article-loading-body .article-loading-controls span:last-child { width:30px; }
 @media(min-width:1280px) { .article-loading-body .article-loading-controls { display:none; } }
-@media(max-width:900px) { .article-loading-title { height:35px; } }
+@media(max-width:900px) { .article-loading-title { font-size:28px; } }
 @media(max-width:600px) {
   .article-loading { width:calc(100% - 32px); padding-top:24px; }
   .article-loading-title { margin-top:16px; }
+  .article-loading:not(:has(.article-loading-cover)) .article-loading-heading { width:100%; }
   .article-loading-body { padding-top:24px; }
 }
 

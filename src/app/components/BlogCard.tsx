@@ -11,6 +11,7 @@ interface BlogCardProps {
   id?: number | string;
   slug?: string | null;
   title: string;
+  aside?: string;
   excerpt: string;
   date: string;
   dateLabel?: string;
@@ -26,6 +27,7 @@ export function BlogCard({
   id,
   slug,
   title,
+  aside,
   excerpt,
   date,
   dateLabel,
@@ -50,5 +52,5 @@ export function BlogCard({
       </div>
     </article>
   );
-  return id ? <Link state={{articleCover:!!src}} to={articlePath({id,slug}, contentLocale)}>{content}</Link> : content;
+  return id ? <Link state={{articleCover:!!src,articleTitle:title,articleAside:aside}} to={articlePath({id,slug}, contentLocale)}>{content}</Link> : content;
 }

@@ -1,6 +1,6 @@
 import type {ComponentPropsWithoutRef} from 'react';
 import {safeImageSrc} from '../lib/safeUrl';
-import {responsiveImage} from '../lib/responsiveImage';
+import {responsiveImage, revealImage} from '../lib/responsiveImage';
 import '../../styles/card-cover.css';
 
 type Props=Omit<ComponentPropsWithoutRef<'img'>,'src'> & {src:string; responsive?:boolean};
@@ -10,5 +10,5 @@ type Props=Omit<ComponentPropsWithoutRef<'img'>,'src'> & {src:string; responsive
 export function CardCoverImage({src,responsive=false,className,...props}:Props){
  const safeSrc=safeImageSrc(src);
  if(!safeSrc)return null;
- return <img {...(responsive?responsiveImage(safeSrc):{src:safeSrc})} {...props} className={`card-cover-image${className?' '+className:''}`}/>;
+ return <img key={safeSrc} ref={responsive ? revealImage : undefined} {...(responsive?responsiveImage(safeSrc):{src:safeSrc})} {...props} className={`card-cover-image${className?' '+className:''}`}/>;
 }

@@ -1,3 +1,4 @@
+import { revealImage } from '../lib/responsiveImage';
 import { useI18n } from '../i18n';
 import {isRichText} from '../lib/richText';
 import {RichTextContent,richTextHeadings} from './RichTextContent';
@@ -92,7 +93,7 @@ export function MarkdownContent({
           img: ({ src, alt }) => {
             const safe = safeImageSrc(src);
             return safe ? (
-              <img src={safe} alt={alt || ''} loading="lazy" {...dimensionsFor(safe, imageDimensions)} />
+              <img src={safe} alt={alt || ''} loading="lazy" decoding="async" ref={revealImage} {...dimensionsFor(safe, imageDimensions)} />
             ) : null;
           },
           table: ({ children }) => (

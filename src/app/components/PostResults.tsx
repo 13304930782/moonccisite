@@ -57,6 +57,7 @@ export function PostResults({
               slug={post.slug}
               contentLocale={post.content_locale}
               title={post.title}
+              aside={post.aside}
               excerpt={searchQuery ? searchExcerpt(post, searchQuery) : post.summary}
               date={post.updated_at || post.published_at || post.created_at}
               dateLabel={t("m_7153f0918a")}

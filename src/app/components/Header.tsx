@@ -103,7 +103,7 @@ export function Header() {
   }
   const accountMenu = (user ? (
               <details className="nav-disclosure">
-                <summary>{user.username}</summary>
+                <summary title={user.username}>{user.username}</summary>
                 <div className="nav-popover">
                   <Link to={admin}>
                     {user.role === 'user' ? t("m_6ef4c0ce0a") : t("m_d0d07d1531")}

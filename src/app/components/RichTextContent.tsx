@@ -1,3 +1,4 @@
+import { revealImage } from '../lib/responsiveImage';
 import { useI18n } from '../i18n';
 import {createContext, useContext, createElement, type ReactNode} from 'react';
 import {richTextFragment} from '../lib/richText';
@@ -33,7 +34,7 @@ export function RichTextContent({content,headingPrefix,imageDimensions,minHeadin
       const width = Number(el.getAttribute('width')) || undefined;
       const dimensions = dimensionsFor(src || undefined, imageDimensions);
       const caption = el.getAttribute('data-image-caption');
-      const image = src ? <img key={key} src={src} alt={el.getAttribute('alt') || ''} loading="lazy"
+      const image = src ? <img key={key} ref={revealImage} decoding="async" src={src} alt={el.getAttribute('alt') || ''} loading="lazy"
         {...(width ? { width, height: dimensions.width && dimensions.height ? Math.round(width * dimensions.height / dimensions.width) : undefined } : dimensions)}
         data-image-align={el.getAttribute('data-image-align') || undefined}
         data-image-layout={el.getAttribute('data-image-layout') || undefined}/> : null;
