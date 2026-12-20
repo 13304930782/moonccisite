@@ -129,7 +129,7 @@ test('shared shell, content components and theme retain approved bilingual navig
   'src/app/components/ContentUI.tsx':'5b27506739b3bab98c03a0878a8f6b2f179b890c', // Subscription field uses the floating label.
   // Approved slug URL wiring; card markup and styles are unchanged.
   'src/app/components/BlogCard.tsx':'7eecded041ce5501961d45ebbacd21e0924ba927',
-  'src/app/components/ProjectCard.tsx':'1cef15845c7312d82533b7344f23c96f76e1008f',
+  'src/app/components/ProjectCard.tsx':'715f48daa905fc93832529f9d2f423c349e1e931', // Card uses a thumbnail of the official icon.
   'src/app/context/ThemeContext.tsx':'932fb812fd54cfdbbe367c89771120c7db6cd193',
  };
  for(const [path,pin] of Object.entries(pins)){
