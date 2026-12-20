@@ -1,3 +1,4 @@
+import { FestivalSlot } from './Festivals/Entry';
 import { useI18n } from '../i18n';
 import { useMoonTheme } from '../context/ThemeContext';
 import { brandText } from '../lib/brand';
@@ -30,6 +31,7 @@ export function SiteFooter({ home = false }: { home?: boolean }) {
             mooncci
           </Link>
           <nav className="footer-links" aria-label={t("m_a512b3fc5b")}>
+            <FestivalSlot name="greeting" />
             <Link to="/about">{t("m_89ae6c0fdf")}</Link>
             <Link to="/links">{t("m_c2a2f8293d")}</Link>
             <Link to="/archives">{t("m_aa226b33b3")}</Link>

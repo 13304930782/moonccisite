@@ -9,7 +9,7 @@ const { catalog, defaults, validate, evaluate } = require('../server/src/lib/fes
   let browser;
   try {
     browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}) });
-    const now = Date.parse('2026-11-02T12:00:00+08:00');
+    let now = Date.parse('2026-11-02T12:00:00+08:00');
     let config = defaults(), failSave = false;
     const errors = [], writes = [], requests = [];
     async function makePage(role) {
@@ -223,6 +223,35 @@ const { catalog, defaults, validate, evaluate } = require('../server/src/lib/fes
     await editor.getByRole('heading', { name: '当前账号无法访问此页面', exact: true }).waitFor();
     assert.equal(requests.filter(item => item.role === 'editor' && item.path.startsWith('/api/settings/festivals')).length, 0);
     assert.equal(requests.filter(item => item.role === 'admin' && /festivals\/(active|preview)$/.test(item.path) && item.method === 'GET').length, 0);
+    now = Date.parse('2026-12-20T12:00:00+08:00');
+    config = defaults();
+    const visitor = await makePage('user');
+    await visitor.goto('http://127.0.0.1:4997/');
+    const card = visitor.getByRole('dialog', { name: '祝你圣诞快乐！' });
+    await card.waitFor({timeout:8000});
+    assert.match(await card.innerText(), /12月1日至12月26日/);
+    await card.getByText('收下祝福').click();
+    await visitor.reload();
+    await visitor.locator('.christmas-lights').waitFor();
+    assert.equal(await card.count(), 0);
+    assert.equal(await visitor.locator('.festival-controls').count(), 0);
+    await visitor.locator('.header-account summary').click();
+    const menu = visitor.locator('.header-account .nav-popover');
+    await menu.waitFor();
+    assert.ok(await menu.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      const y = document.querySelector('.christmas-lights').getBoundingClientRect().top + 18;
+      return el.contains(document.elementFromPoint(box.x + 20, y));
+    }));
+    await visitor.locator('.header-account summary').click();
+    await visitor.setViewportSize({width: 375, height: 720});
+    await visitor.locator('.christmas-link').click();
+    await card.getByText('关闭圣诞庆祝').click();
+    await visitor.goto('http://127.0.0.1:4997/articles');
+    await visitor.getByText('开启圣诞庆祝').waitFor();
+    assert.equal(await visitor.locator('.christmas-lights').count(), 0);
+    await visitor.getByText('开启圣诞庆祝').click();
+    await visitor.locator('.christmas-lights').waitFor();
     assert.deepEqual(errors, []);
     console.log('PASS: owner/admin entry, editor denial, edit/discard/save/reload, failed save retention, private home preview, off preference, navigation cleanup, footer separation and 4 widths in light/dark.');
   } finally {

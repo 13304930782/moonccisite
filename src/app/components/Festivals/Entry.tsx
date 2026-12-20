@@ -1,5 +1,5 @@
 import {useEffect, useSyncExternalStore, type ComponentType} from 'react';
-export type SlotName = 'global' | 'interior' | 'home' | 'logo' | 'lights' | 'hat' | 'footer' | 'page';
+export type SlotName = 'global' | 'interior' | 'home' | 'logo' | 'lights' | 'hat' | 'footer' | 'greeting' | 'page';
 const listeners = new Set<() => void>();
 let Slot: ComponentType<{name: SlotName}> | null = null;
 const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };

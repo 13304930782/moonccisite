@@ -1,5 +1,5 @@
 import { useI18n } from '../../i18n';
-import {Component, useEffect, useSyncExternalStore, type ComponentType, type ReactNode} from 'react';
+import {Component, useEffect, useRef, useSyncExternalStore, type ComponentType, type ReactNode} from 'react';
 import {api} from '../../lib/api';
 import type {SlotName} from './Entry';
 import {installTheme,environment,type FestivalEnvironment,type ThemeEffects} from './lifecycle';
@@ -62,6 +62,32 @@ function start(interior: boolean) {
   return () => {closed = true;generation++;clearTimeout(timer);controller?.abort();events.forEach(event => window.removeEventListener(event,refresh));window.removeEventListener('storage',storage);document.removeEventListener('visibilitychange',visible);publish(empty);};
 }
 import './controls.css';
+let greeted = '';
+function ChristmasCard({period, preview, disable}: {period:string; preview:boolean; disable:()=>void}) {
+  const {t, locale} = useI18n();
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const card = ref.current!;
+    if (preview || !period || greeted === period || !card.closest('.home-v2')) return;
+    try { if (localStorage.getItem('mooncci-christmas-greeting') === period) return; } catch {}
+    if (document.querySelector(':modal') || document.activeElement !== document.body) return;
+    card.showModal();
+    greeted = period;
+    try { localStorage.setItem('mooncci-christmas-greeting',period); } catch {}
+  },[period,preview]);
+  const dates = period.split(' — ').map(day => day && new Date(day+'T00:00:00').toLocaleDateString(locale,{month:locale === 'en' ? 'short' : 'long',day:'numeric'})).join(locale === 'en' ? ' – ' : '至');
+  return <>
+    <button className="christmas-link" aria-haspopup="dialog" onClick={() => ref.current?.showModal()}>{t('圣诞庆祝')}</button>
+    <dialog ref={ref} className="christmas-card" aria-labelledby="christmas-wish">
+      <form method="dialog">
+        <h2 id="christmas-wish">{t('祝你圣诞快乐！')}</h2>
+        {period && <p>{t('圣诞装饰展示时间')}<br/><span>{dates}</span></p>}
+        <button>{t('收下祝福')}</button>
+        <button type="button" onClick={() => {ref.current?.close(); disable();}}>{t('关闭圣诞庆祝')}</button>
+      </form>
+    </dialog>
+  </>;
+}
 export default function Slot({name}: {name:SlotName}) {
   const { t } = useI18n();
   const current = useSyncExternalStore(subscribe,() => state,() => empty);
@@ -74,8 +100,15 @@ export default function Slot({name}: {name:SlotName}) {
   },[owner,effects,off,active?.options.favicon]);
   if (name === 'global' && preview) return <><aside aria-label={t("m_c16c907c20")} className="festival-preview">{t("m_342e5259b2")} {active?.label || t("m_761f2e01e4")} <button type="button" className="quiet-button" onClick={clearPreview}>{t("m_fc3d93776f")}</button></aside>{Theme && active && !off && <SafeTheme key={active.id}><Theme name="global" options={active.options} environment={environment}/></SafeTheme>}</>;
   if (!active) return null;
+  const toggle = () => {preferences.set(active.id,!off);try {localStorage.setItem(preference(active.id),off ? 'on' : 'off');} catch {} publish({...current,off:!off});window.dispatchEvent(new Event('mooncci:festivals-updated'));};
+  if (name === 'greeting') {
+    if (active.id !== 'christmas') return null;
+    return off ? <button className="christmas-link" onClick={toggle}>{t('开启圣诞庆祝')}</button>
+      : <ChristmasCard period={active.windowLabel} preview={preview} disable={toggle}/>;
+  }
+  if (name === 'footer' && active.id === 'christmas') return null;
   if (name === 'footer') return <div data-halloween={active.id === 'halloween' ? 'footer' : undefined} className="site-container festival-controls" >
-    {active.windowLabel ? t("m_838e89d575", {v0: active.windowLabel.replace(/\d{4}-(\d+)-(\d+)/g,(_,m,d) => `${Number(m)} 月 ${Number(d)} 日`).replace(' — ',t("m_65edbf9f1c"))}) : t("m_705bb7d038", {v0: active.label})} · <button type="button" onClick={() => {preferences.set(active.id,!off);try {localStorage.setItem(preference(active.id),off ? 'on' : 'off');} catch {} publish({...current,off:!off});window.dispatchEvent(new Event('mooncci:festivals-updated'));}}>{off ? t("m_e24f7d2b62") : t("m_a38fbb9e4b")}</button>
+    {active.windowLabel ? t("m_838e89d575", {v0: active.windowLabel.replace(/\d{4}-(\d+)-(\d+)/g,(_,m,d) => `${Number(m)} 月 ${Number(d)} 日`).replace(' — ',t("m_65edbf9f1c"))}) : t("m_705bb7d038", {v0: active.label})} · <button type="button" onClick={toggle}>{off ? t("m_e24f7d2b62") : t("m_a38fbb9e4b")}</button>
   </div>;
   const option = ({logo:'header',lights:'header',hat:'hat',home:'home',page:'pageAccent'} as Partial<Record<SlotName,string>>)[name];
   if (name === 'page' || off || !Theme || (option && !active.options[option])) return null;

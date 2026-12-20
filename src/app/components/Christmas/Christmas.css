@@ -7,16 +7,23 @@
   position: absolute;
   pointer-events: none;
 }
-.site-header:has(.christmas-logo) .site-brand::before {
-  width: 31px;
-  height: 23px;
-  left: -9px;
-  top: -11px;
-  transform: rotate(-17deg);
+.site-header:has(.christmas-logo) .site-brand:has(> img)::before {
+  width: 36px;
+  aspect-ratio: 36 / 19;
+  left: -8px;
+  top: calc(50% - 26px);
   background: url('./santa-hat.svg') center / contain no-repeat;
+}
+@media (max-width: 1100px) {
+  .site-header:has(.christmas-logo) .site-brand:has(> img)::before {
+    width: 43px;
+    left: -9px;
+    top: calc(50% - 30px);
+  }
 }
 /* Leave the navigation controls above the lights' touch area. */
 .site-header .christmas-lights {
+  z-index: -1;
   display: block;
   position: relative;
   width: 100%;
@@ -419,3 +426,91 @@ html[data-reduced-motion=true] .winter-ball { display: none; }
   76% { clip-path: polygon(0 61%,21% 61%,26% 100%,0 100%); }
   78%, 100% { clip-path: polygon(0 61%,0 61%,0 100%,0 100%); }
 }
+
+html.christmas :is(.articles-v2,.article-route)::before,
+html.christmas :is(.articles-v2,.article-route)::after {
+  content: "";
+  position: fixed;
+  pointer-events: none;
+  width: clamp(0px, 50% - 626px, 112px);
+  aspect-ratio: 112 / 190;
+  background: url('./sprigs.svg') left top / 200% auto no-repeat;
+  top: max(130px, 21vh);
+  left: 0;
+  opacity: .86;
+}
+html.christmas :is(.articles-v2,.article-route)::after {
+  left: auto;
+  right: 0;
+  top: max(175px, 37vh);
+  background-position: right top;
+}
+@media (min-width: 1100px) and (max-width: 1279px) {
+  html.christmas .article-route::before, html.christmas .article-route::after {
+    width: min(96px, 50% - 525px);
+  }
+}
+
+.christmas-card {
+  margin: auto;
+  padding: 0;
+  width: min(410px, 92vw);
+  max-height: 92dvh;
+  border: 1px solid #d8b475;
+  border-radius: 25px;
+  background: radial-gradient(ellipse at top, #205b57, #0b3334 62%);
+  color: #fff8e6;
+  text-align: center;
+  box-shadow: 0 24px 90px #00161366;
+  overscroll-behavior: contain;
+}
+.christmas-card::backdrop {
+  background: #071b22a3;
+  backdrop-filter: blur(6px);
+}
+.christmas-card form {
+  margin: 8px;
+  padding: 18px 16px 12px;
+  border: 1px solid #ffe5a94d;
+  border-radius: 17px;
+  background: url('./fairy-lights.svg') top center repeat-x;
+}
+.christmas-card form::before {
+  content: "";
+  display: block;
+  height: clamp(90px, 22vh, 160px);
+  background: url('./christmas-village.svg') bottom center / contain no-repeat;
+}
+.christmas-card h2 {
+  margin: 20px 0 12px;
+  font: 700 clamp(26px, 7vw, 34px)/1.3 Georgia, "Songti SC", "SimSun", serif;
+  color: #ffe5a5;
+  text-wrap: balance;
+}
+.christmas-card p {
+  margin: 0 auto 24px;
+  font-size: 17px;
+  line-height: 1.65;
+  text-wrap: balance;
+}
+.christmas-card p span { white-space: nowrap; color: #ffe5a5; }
+.christmas-card button {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  font-size: 17px;
+  line-height: 1.5;
+  min-height: 48px;
+  border-radius: 24px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.christmas-card button:first-of-type {
+  background: linear-gradient(105deg,#ffe8ad,#efc57e);
+  color: #153332;
+  font-weight: 650;
+  margin-bottom: 6px;
+}
+.christmas-card button:hover { box-shadow: inset 0 0 0 2px #fff8e6; }
+.christmas-card button:focus-visible { outline: 2px solid #fff8e6; outline-offset: 3px; }

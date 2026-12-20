@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 190">
+  <defs>
+    <radialGradient id="berry" cx=".3" cy=".24" r=".8">
+      <stop stop-color="#ff9170"/><stop offset=".5" stop-color="#dc4844"/><stop offset="1" stop-color="#9f2638"/>
+    </radialGradient>
+    <g id="tip" stroke="currentColor" stroke-linecap="round" fill="none">
+      <path stroke-width="3" d="M0 0Q20 1 44-6"/>
+      <path stroke-width="2.5" d="M2 0l13-12M8 0l15-13M15-1l15-12M22-2l16-10M30-4l13-6M2 0l16 9M9 0l17 8M17-1l16 6M25-3l15 5M33-4l12 3"/>
+    </g>
+    <g id="pine">
+      <path d="M-6 24Q26 45 77 44" stroke="#644630" stroke-width="4" fill="none"/>
+      <g color="#195145">
+        <use href="#tip" transform="translate(-10 22) rotate(68) scale(1.4)"/>
+        <use href="#tip" transform="translate(11 32) rotate(45) scale(1.2)"/>
+        <use href="#tip" transform="translate(42 42) rotate(26)"/>
+      </g>
+      <g color="#31816b">
+        <use href="#tip" transform="translate(-8 24) rotate(-18)"/>
+        <use href="#tip" transform="translate(15 34) rotate(-10)"/>
+        <use href="#tip" transform="translate(34 40) rotate(-5)"/>
+        <use href="#tip" transform="translate(59 44) rotate(9)"/>
+      </g>
+      <path d="M0 9q9-6 21 1l7 5q-14-4-28 5m29 1q16-7 28 1l14 8q-17-5-26 0zM60 35q14-5 31 5l-16-1z" fill="#d1e8e7"/>
+      <g fill="url(#berry)"><circle cx="16" cy="32" r="5"/><circle cx="26" cy="29" r="4"/><circle cx="24" cy="38" r="4.5"/></g>
+      <g fill="#a1c5c6"><circle cx="16" cy="108" r="2"/><circle cx="83" cy="88" r="2.5"/><circle cx="39" cy="170" r="1.8"/></g>
+      <path fill="#edbb56" d="M74 139l2 7 5 2-5 2-2 7-2-7-5-2 5-2zM88 12l1 5 4 1-4 1-1 5-1-5-4-1 4-1z"/>
+    </g>
+  </defs>
+  <path d="M45 44v65M176 44v53" stroke="#ca9a49" fill="none"/>
+  <use href="#pine"/><use href="#pine" transform="translate(224 0) scale(-1 1)"/>
+  <rect x="40" y="103" width="10" height="9" rx="2" fill="#d3a247"/>
+  <circle cx="45" cy="125" r="18" fill="url(#berry)"/>
+  <path d="M28 121q16 8 34 0M28 128q17 8 34 0" stroke="#ffe6a4" fill="none"/>
+  <path d="M176 93l7 15 17 2-13 12 3 17-14-8-15 8 3-17-12-12 17-2z" fill="#edaa37"/>
+  <path d="M176 93v25l-24-8 17-2zM176 118l11 4 3 17zM176 118v13l-15 8z" fill="#ffe395"/>
+</svg>
