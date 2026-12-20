@@ -1,6 +1,6 @@
 import { useI18n } from '../../i18n';
 import {Component, useEffect, useRef, useSyncExternalStore, type ComponentType, type ReactNode} from 'react';
-import {takeHomeFestival} from './homeStartup';
+import {finishHomeTheme,takeHomeFestival} from './homeStartup';
 import {api} from '../../lib/api';
 import type {SlotName} from './Entry';
 import {installTheme,environment,type FestivalEnvironment,type ThemeEffects} from './lifecycle';
@@ -52,6 +52,7 @@ function start(interior: boolean) {
     } catch {
       if (!closed && version === generation) publish({...empty,preview:!!preview});
     } finally {
+      if (!interior && !closed && version === generation) finishHomeTheme();
       if (!closed && version === generation) timer = setTimeout(refresh,Number.isFinite(delay) ? Math.max(100,delay-(performance.now()-requestedAt)) : 60000);
     }
   };
@@ -61,7 +62,7 @@ function start(interior: boolean) {
   events.forEach(event => window.addEventListener(event,refresh));
   window.addEventListener('storage',storage); document.addEventListener('visibilitychange',visible);
   void refresh();
-  return () => {closed = true;generation++;clearTimeout(timer);controller?.abort();events.forEach(event => window.removeEventListener(event,refresh));window.removeEventListener('storage',storage);document.removeEventListener('visibilitychange',visible);publish(empty);};
+  return () => {if (!interior) finishHomeTheme(); closed = true;generation++;clearTimeout(timer);controller?.abort();events.forEach(event => window.removeEventListener(event,refresh));window.removeEventListener('storage',storage);document.removeEventListener('visibilitychange',visible);publish(empty);};
 }
 import './controls.css';
 let greeted = '';

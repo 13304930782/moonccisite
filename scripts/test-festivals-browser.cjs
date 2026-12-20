@@ -225,6 +225,31 @@ const { catalog, defaults, validate, evaluate } = require('../server/src/lib/fes
     assert.equal(requests.filter(item => item.role === 'admin' && /festivals\/(active|preview)$/.test(item.path) && item.method === 'GET').length, 0);
     now = Date.parse('2026-12-20T12:00:00+08:00');
     config = defaults();
+    for (const width of [1280, 390]) {
+      const slow = await makePage('user');
+      await slow.setViewportSize({width, height:900});
+      let unblock;
+      const gate = new Promise(resolve => { unblock = resolve; });
+      await slow.route('**/Decorations-*.css', async route => { await gate; await route.continue(); });
+      await slow.goto('http://127.0.0.1:4997/', {waitUntil:'domcontentloaded'});
+      await slow.locator('.now-panel .markdown-body').waitFor();
+      const positions = () => slow.evaluate(async () => {
+        await document.fonts.ready;
+        return ['.home-main h1', '.home-updates h2'].map(s => document.querySelector(s).getBoundingClientRect().top);
+      });
+      const before = await positions();
+      await slow.waitForTimeout(650);
+      assert.equal(await slow.locator('.weather-companion-mount:visible').count(), 0);
+      unblock();
+      await slow.locator('.olaf').waitFor({timeout:6000});
+      assert.deepEqual(await positions(), before);
+      await slow.close();
+    }
+    const failed = await makePage('user');
+    await failed.route('**/api/settings/festivals/active', route => route.abort());
+    await failed.goto('http://127.0.0.1:4997/');
+    await failed.locator('.weather-companion-mount').waitFor({timeout:4000});
+    await failed.close();
     const fast = await makePage('user');
     await fast.emulateMedia({reducedMotion:'no-preference'});
     const loaded = [];

@@ -27,7 +27,11 @@ import {useFloatingControl} from './lib/floatingPreference';
 
 const LocaleEffects = lazy(() => import('./components/LocaleEffects'));
 const ReadingTools = lazy(() => import('./components/ReadingTools'));
-const WeatherCompanion = lazy(() => import('./components/WeatherCompanion'));
+import { homeThemeReady } from './components/Festivals/homeStartup';
+const WeatherCompanion = lazy(async () => {
+  const [companion] = await Promise.all([import('./components/WeatherCompanion'), homeThemeReady]);
+  return companion;
+});
 const BackToTop = lazy(() => import('./components/BackToTop'));
 const RoutePages=lazy(()=>import('./RoutePages'));
 function DeferredFeedbackHost() {

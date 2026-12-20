@@ -25,10 +25,12 @@
 .site-header .christmas-lights {
   z-index: -1;
   display: block;
-  position: relative;
+  position: absolute;
+  left: 0;
+  top: calc(100% - 10px);
   width: 100%;
   height: 44px;
-  margin: -10px 0 -12px;
+  margin: 0;
   border: 0;
   padding: 0;
   background: transparent;
@@ -94,8 +96,24 @@
 @media screen {
   .home-v2 .home-hero:has(.christmas-home) {
     position: relative;
-    padding-bottom: 148px;
-    background: url('./christmas-village.svg') right bottom / min(100%, 320px) auto no-repeat;
+    /* Paint into the existing gap above updates without moving the feed. */
+    --village-height: 92px;
+    --village-width: 244px;
+    padding-bottom: var(--village-height);
+    margin-bottom: calc(-1 * var(--village-height));
+    background: url('./christmas-village.svg') right bottom / var(--village-width) auto no-repeat;
+  }
+  @media (max-width: 1023px) {
+    .home-v2 .home-hero:has(.christmas-home) {
+      --village-height: 52px;
+      --village-width: 148px;
+    }
+  }
+  @media (max-width: 640px) {
+    .home-v2 .home-hero:has(.christmas-home) {
+      --village-height: 40px;
+      --village-width: 112px;
+    }
   }
   .home-hero:has(.christmas-home)::before,
   .home-hero:has(.christmas-home)::after {
@@ -103,7 +121,7 @@
     position: absolute;
     bottom: 0;
     right: 0;
-    width: min(100%, 320px);
+    width: var(--village-width);
     aspect-ratio: 3.2;
     pointer-events: none;
   }
@@ -215,11 +233,13 @@
   animation: build-golem 1.5s steps(59), aim-golem 3.6s steps(59) 1.5s 4,
     leave-golem 1.5s steps(59) 15.9s forwards;
 }
-.home-hero .snow-golem {
-  position: absolute;
-  bottom: 0;
-  left: auto;
-  right: min(245px, 72%);
+@media (min-width: 1024px) {
+  .home-hero .snow-golem {
+    position: absolute;
+    bottom: 0;
+    left: auto;
+    right: 192px;
+  }
 }
 .snow-golem[aria-pressed=true] { --row: 57.142857%; }
 .snow-golem:focus-visible { outline: 2px solid var(--primary); }
