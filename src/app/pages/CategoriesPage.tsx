@@ -1,9 +1,8 @@
-import { ContentSkeleton } from "../components/ContentUI";
 import { useI18n } from '../i18n';
 import '../../styles/content-discovery.css';
 
 import {Link} from '../components/LocaleLink';
-import { SitePage, PageHeading, ResourceState, useResource } from '../components/ContentUI';
+import { ContentSkeleton, SitePage, PageHeading, ResourceState, useResource } from '../components/ContentUI';
 export default function CategoriesPage() {
   const { t } = useI18n();
   const resource = useResource('/posts/meta/categories');

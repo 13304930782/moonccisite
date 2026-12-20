@@ -1,9 +1,8 @@
-import { ContentSkeleton } from "../components/ContentUI";
 import { useI18n } from '../i18n';
 import { articlePath } from '../lib/articleUrl';
 import {useSearchParams} from 'react-router-dom';
 import {Link} from '../components/LocaleLink';
-import {SitePage,PageHeading,ResourceState,Pagination,PageData,useResource,formatDate} from '../components/ContentUI';
+import {ContentSkeleton, SitePage,PageHeading,ResourceState,Pagination,PageData,useResource,formatDate} from '../components/ContentUI';
 import {EmptyState} from '../components/DetailUI';
 import '../../styles/blog-foundation.css';
 export default function ArchivesPage(){

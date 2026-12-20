@@ -1,8 +1,7 @@
-import { ContentSkeleton } from "../components/ContentUI";
 import { useI18n } from '../i18n';
 import {useState} from 'react';
 
-import {SitePage,PageHeading,ResourceState,useResource} from '../components/ContentUI';
+import {ContentSkeleton, SitePage,PageHeading,ResourceState,useResource} from '../components/ContentUI';
 import {EmptyState} from '../components/DetailUI';
 import {AboutContent} from '../components/AboutContent';
 import {SiteBack} from '../components/SiteBack';

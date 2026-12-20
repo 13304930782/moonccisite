@@ -1,10 +1,10 @@
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),{chromium}=require('playwright');
 (async()=>{const {preview}=await import('vite');const server=await preview({preview:{host:'127.0.0.1',port:4999,strictPort:true},logLevel:'error'});let browser;try{
- browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));let pending=[];
+ browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});const page=await browser.newPage({locale:'zh-CN',reducedMotion:'no-preference'}),errors=[];page.on('pageerror',e=>errors.push(e.message));let pending=[];
  await page.route('**/api/**',async route=>{const p=new URL(route.request().url()).pathname;if(['/api/now','/api/activity','/api/posts','/api/posts/slow'].includes(p)){pending.push(route);return;}let body={items:[],total:0};if(p==='/api/settings/site')body={brand:{},hero:{title:'mooncci',subtitle:'技术与生活'},footer:{},weather:{enabled:false}};if(p==='/api/auth/session')body={user:null};await route.fulfill({json:body});});
  await fs.mkdir('.cache/loading-qa',{recursive:true});
  for(const width of [1440,375])for(const dark of [false,true]){
- await page.setViewportSize({width,height:900});await page.goto('http://127.0.0.1:4999/article/slow');await page.locator('.resource-loading').waitFor();await page.evaluate(d=>{document.documentElement.classList.toggle('dark',d);document.documentElement.dataset.moonTheme=d?'dark':'light';},dark);
+ await page.setViewportSize({width,height:900});await page.emulateMedia({colorScheme:dark?'dark':'light'});await page.goto('http://127.0.0.1:4999/article/slow');await page.locator('.resource-loading').waitFor();await page.evaluate(d=>{document.documentElement.classList.toggle('dark',d);document.documentElement.dataset.moonTheme=d?'dark':'light';},dark);
  const rect=await page.locator('.article-loading').boundingBox();
  assert.ok(rect.x>=16 && rect.width<=720 && rect.height>=500);
  const line=page.locator('.article-loading-body > .skeleton-shimmer').first();
