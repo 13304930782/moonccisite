@@ -25,6 +25,8 @@ const { catalog, defaults, validate, evaluate } = require('../server/src/lib/fes
           body = { user: { id: 1, username: 'Test admin', email: 'test@example.invalid', role, status: 'active', version: 1 } };
         } else if (path === '/api/settings/site') {
           body = { brand: {}, hero: {}, footer: {}, weather: { enabled: false } };
+        } else if (path === '/api/now') {
+          body = { content: '圣诞快乐！愿这个冬天有暖灯，也有好消息。', updated_at: '2026-12-20' };
         } else if (path.startsWith('/api/settings/festivals')) {
           if (path !== '/api/settings/festivals/active' && !['owner', 'admin'].includes(role)) {
             return route.fulfill({ status: 403, json: { message: '需要管理员权限' } });
@@ -135,6 +137,13 @@ const { catalog, defaults, validate, evaluate } = require('../server/src/lib/fes
       await theme(mode);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await noOverflow();
+      const together = await page.locator('.now-panel .markdown-body p').first().evaluate(p => {
+        const range = document.createRange();
+        range.setStart(p.firstChild, p.textContent.length - 3);
+        range.setEnd(p.firstChild, p.textContent.length);
+        return range.getClientRects().length === 1;
+      });
+      assert.ok(together, '消息。 should stay on the same line');
       const controls = await page.locator('.festival-controls').boundingBox();
       const status = await page.locator('.footer-status').boundingBox();
       assert.ok(controls && status && (controls.y + controls.height <= status.y || status.y + status.height <= controls.y), 'festival controls overlap service status');
@@ -150,6 +159,57 @@ const { catalog, defaults, validate, evaluate } = require('../server/src/lib/fes
     await page.getByRole('link', { name: '控制台', exact: true }).click();
     await page.waitForURL('**/admin');
     await noTheme();
+
+    await go('/admin/festivals');
+    await page.getByRole('button', { name: '编辑圣诞节排期', exact: true }).click();
+    const drawer = page.getByRole('dialog');
+    for (const name of ['站标圣诞帽与彩灯', '首页雪景小屋', '雪宝桌宠', '其他公开页面装饰']) {
+      assert.ok(await drawer.getByRole('checkbox', { name }).isChecked());
+    }
+    await drawer.getByRole('checkbox', { name: '雪宝桌宠' }).uncheck();
+    await drawer.getByRole('button', { name: '保存', exact: true }).click();
+    await save().click();
+    await page.getByText('已保存', { exact: true }).waitFor();
+    assert.equal(config.modules.christmas.options.hat, false);
+    await page.getByRole('combobox', { name: '预览主题' }).click();
+    await page.getByRole('option', { name: '圣诞节', exact: true }).click();
+    await page.getByRole('button', { name: '打开预览', exact: true }).click();
+    await page.locator('.christmas-home').waitFor({ state: 'attached' });
+    assert.equal(await page.locator('.christmas-logo').count(), 1);
+    assert.equal(await page.locator('.olaf').count(), 0);
+    const lights = page.getByRole('button', { name: '点击彩灯下雪' });
+    await lights.click();
+    const snow = page.locator('.christmas-snow');
+    await snow.waitFor();
+    assert.equal(await snow.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
+    assert.equal(await snow.evaluate(el => getComputedStyle(el, '::before').animationName), 'none');
+    await lights.press('Enter');
+    await snow.waitFor({ state: 'detached' });
+    await lights.press('Space');
+    const golem = page.getByRole('button', { name: '摘戴南瓜头' });
+    await golem.click();
+    assert.equal(await golem.getAttribute('aria-pressed'), 'true');
+    assert.equal(writes.length, 3);
+    await go('/articles');
+    await page.locator('.site-header .site-brand').waitFor();
+    assert.equal(await page.locator('.winter-ball, .snow-golem, .christmas-snow').count(), 0);
+    await noTheme();
+    assert.equal(await page.locator('.christmas-logo').count(), 0);
+
+    // Return to the same tab's private preview with motion and the companion enabled.
+    config.modules.christmas.options.hat = true;
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await go('/');
+    const olaf = page.locator('.olaf');
+    await olaf.waitFor({ timeout: 6000 });
+    for (let i = 0; i < 3; i++) await lights.click();
+    const helper = page.locator('.winter-ball.splat > b');
+    await helper.waitFor({ state: 'attached', timeout: 19000 });
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.olaf')).opacity === '0');
+    assert.equal(await helper.evaluate(el => getComputedStyle(el.parentElement, '::before').animationName), 'wipe-glass');
+    await helper.waitFor({ state: 'detached', timeout: 7500 });
+    assert.equal(await olaf.evaluate(el => getComputedStyle(el).opacity), '1');
+    assert.equal(writes.length, 3);
 
     const admin = await makePage('admin');
     await admin.goto('http://127.0.0.1:4997/admin/festivals');

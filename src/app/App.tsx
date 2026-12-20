@@ -53,8 +53,12 @@ function RouteLoader() {
   return <SitePage>{/^\/(login|register)$/.test(pathname) ? <section className="auth-route-skeleton" aria-label={t("m_bab32f18a4")}><ContentSkeleton/></section> : <ContentSkeleton />}</SitePage>;
 }
 
+import { FestivalSlot } from './components/Festivals/Entry';
+
 function SiteRoutes() {
   const status=useDocumentStatus(), location=useLocation();
+  const path = splitLocalePath(location.pathname).pathname;
+  const interior = path !== '/' && !/^\/(admin|account|login|register|reset-password|forgot-password|complete-registration)/.test(path);
   const [initialKey]=useState(location.key);
   const [interactive, setInteractive] = useState(false);
   const onReady = useCallback(() => setInteractive(true), []);
@@ -62,7 +66,7 @@ function SiteRoutes() {
           <SiteMeta /><DeferredFeedbackHost/>
           <DiagnosticNavigation />
           <Suspense fallback={<RouteLoader />}>{status && status>=400 && location.key===initialKey ? (status===404 ? <NotFoundPage/> : <RouteFailure/>) : (splitLocalePath(location.pathname).pathname==='/'?<HomePage/>:<RoutePages/>)}<DocumentReady onReady={onReady}/></Suspense>
-          {interactive && <><Suspense fallback={null}><LocaleEffects/></Suspense><PublicWeatherCompanion /><Suspense fallback={null}><ReadingTools /></Suspense></>}
+          {interactive && <>{interior && <FestivalSlot name="interior"/>}<Suspense fallback={null}><LocaleEffects/></Suspense><PublicWeatherCompanion /><Suspense fallback={null}><ReadingTools /></Suspense></>}
   </RoutePosition>;
 }
 function RouteFailure() {

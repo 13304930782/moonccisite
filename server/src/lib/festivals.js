@@ -2,6 +2,10 @@ const DAY = 86400000;
 const coverage = { from: 2025, to: 2035 };
 const fixed = (month, day, durationDays = 1) => ({ type: 'fixed', month, day, durationDays });
 const lunar = (month, day, durationDays = 1) => ({ type: 'lunar', month, day, durationDays });
+const effects = {
+  halloween: { header: '页头南瓜', hat: '吉祥物帽子', home: '首页装饰与讨糖', favicon: '南瓜图标', pageAccent: '其他页面轻装饰' },
+  christmas: { header: '站标圣诞帽与彩灯', hat: '雪宝桌宠', home: '首页雪景小屋', interior: '其他公开页面装饰' },
+};
 const catalog = [
   ['spring-festival', '春节', lunar(1, 1, 7), 'major'], ['lantern', '元宵', lunar(1, 15)],
   ['qingming', '清明', { type: 'annual', kind: 'qingming', durationDays: 1 }],
@@ -11,9 +15,12 @@ const catalog = [
   ['halloween', '万圣节', fixed(10, 31), 'major'],
   ['thanksgiving', '感恩节（美国）', { type: 'floating', kind: 'thanksgiving-us', durationDays: 1 }],
   ['christmas', '圣诞节', fixed(12, 25), 'major'],
-].map(([id, name, defaultRule, defaultLevel = 'decoration']) => ({ id, name, defaultRule, defaultLevel, defaultPriority: defaultLevel === 'major' ? 100 : 50, implemented: id === 'halloween', coverage: ['lunar', 'annual'].includes(defaultRule.type) ? coverage : null, options: id === 'halloween' ? ['header', 'hat', 'home', 'favicon', 'pageAccent'].map(id => ({ id, label: { header: '页头南瓜', hat: '吉祥物帽子', home: '首页装饰与讨糖', favicon: '南瓜图标', pageAccent: '其他页面轻装饰' }[id] })) : [] }));
+].map(([id, name, defaultRule, defaultLevel = 'decoration']) => ({ id, name, defaultRule, defaultLevel, defaultPriority: defaultLevel === 'major' ? 100 : 50, implemented: Object.hasOwn(effects, id),
+  coverage: ['lunar', 'annual'].includes(defaultRule.type) ? coverage : null,
+  options: Object.entries(effects[id] || {}).map(([id, label]) => ({ id, label })),
+}));
 function defaults() {
-  return { mode: 'auto', manual: null, modules: Object.fromEntries(catalog.map(m => [m.id, { enabled: true, level: m.defaultLevel, priority: m.defaultPriority, rule: { ...m.defaultRule }, warmupDays: m.id === 'halloween' ? 6 : 0, extensionDays: m.id === 'halloween' ? 1 : 0, exceptions: {}, options: Object.fromEntries(m.options.map(o => [o.id, o.id !== 'pageAccent'])) }])) };
+  return { mode: 'auto', manual: null, modules: Object.fromEntries(catalog.map(m => [m.id, { enabled: true, level: m.defaultLevel, priority: m.defaultPriority, rule: { ...m.defaultRule }, warmupDays: m.id === 'halloween' ? 6 : m.id === 'christmas' ? 24 : 0, extensionDays: m.implemented ? 1 : 0, exceptions: {}, options: Object.fromEntries(m.options.map(o => [o.id, o.id !== 'pageAccent'])) }])) };
 }
 function fail(message) { const error = new Error(message); error.status = 400; throw error; }
 function fields(value, allowed, label) {

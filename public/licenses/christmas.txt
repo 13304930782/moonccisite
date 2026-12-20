@@ -1,0 +1,15 @@
+Christmas companion model credits
+
+Olaf (Disney's Frozen) by elvinguhl
+https://sketchfab.com/elvinguhl
+https://sketchfab.com/3d-models/olaf-disneys-frozen-1d59bf02df5044a88780e163fc90f7f8
+
+Minecraft - Snow Golem by Vincent Yanez
+https://sketchfab.com/vinceyanez
+https://sketchfab.com/3d-models/minecraft-snow-golem-8421d8b542ae40e0b07c43b1b17b2e27
+
+Both supplied model files credit their authors under Creative Commons Attribution 4.0.
+https://creativecommons.org/licenses/by/4.0/
+
+Adaptations for mooncci: adjusted lighting and materials, animated individual
+body parts and rendered the poses as WebP sprite sheets for the Christmas theme.

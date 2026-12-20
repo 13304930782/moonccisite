@@ -912,6 +912,7 @@ export default function WeatherCompanion() {
           <div className="companion-ball-col">
           <button
             className="weather-companion-ball"
+            data-reaction={reaction || undefined}
             tabIndex={edgeMode && !edgeVisible && !open ? -1 : 0}
             aria-hidden={edgeMode && !edgeVisible && !open ? true : undefined}
             aria-label={t("m_c5acedf412", {v0: t(moodName)})}
@@ -988,7 +989,7 @@ export default function WeatherCompanion() {
             <span className="weather-companion-label">
               {t(ballLabel)}
             </span>
-            {pathname === '/' && <FestivalSlot name="hat" />}
+            <FestivalSlot name="hat" />
           </button>
           </div>
           </div>

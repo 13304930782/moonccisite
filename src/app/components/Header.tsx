@@ -121,7 +121,7 @@ export function Header() {
     <header className={`site-header${scrolled?' is-scrolled':''}${hidden?' nav-auto-hidden':''}`} ref={header}>
       <div className="site-container header-inner">
         <Link className="site-brand" to="/">
-          {location.pathname === '/' && <FestivalSlot name="logo" />}
+          <FestivalSlot name="logo" />
           {safeImageSrc(brand.logo_url) && (
             <img {...responsiveImage(safeImageSrc(brand.logo_url), true)} width={26} height={26} alt="" />
           )}
@@ -195,6 +195,7 @@ export function Header() {
           {t(logoutError || '')}
         </p>
       )}
+      <FestivalSlot name="lights" />
     </header>
   );
 }

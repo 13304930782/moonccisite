@@ -50,6 +50,10 @@ test('next calendar holiday includes unimplemented entries but excludes disabled
  config.modules.thanksgiving.enabled=false;
  const data={config,catalog,state:evaluate(config,Date.parse(iso('2026-11-02')))};
  assert.equal(m.nextFestival(data).id,'christmas');
+ assert.equal(m.nextFestival(data).implemented,true);
+ config.modules.christmas.enabled=false;
+ data.state=evaluate(config,Date.parse(iso('2026-11-02')));
+ assert.equal(m.nextFestival(data).id,'new-year');
  assert.equal(m.nextFestival(data).implemented,false);
  assert.equal(m.ruleSummary(config.modules.halloween.rule),'10月31日 · 持续 1 天');
 });

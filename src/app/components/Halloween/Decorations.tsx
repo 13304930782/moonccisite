@@ -79,7 +79,7 @@ function Hat() {
 }
 
 export default function Decorations({ name, environment }: { name: string; options: Record<string, boolean>; environment:FestivalEnvironment }) {
-  if (name === 'global') return null;
+  if (name === 'global' || name === 'lights') return null;
   if (name === 'page') return <div data-halloween="page"><Pumpkin/></div>;
   if (name === 'home') return <Home environment={environment}/>;
   if (name === 'hat') return <Hat />;

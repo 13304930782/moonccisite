@@ -3,3 +3,12 @@
 @import './theme.css';
 @import './editorial.css';
 @import './mobile-inputs.css';
+
+/* Balance short copy without changing white-space or truncation rules. */
+:where(p, li, figcaption, blockquote, dd, .home-activity-excerpt) {
+  text-wrap-style: pretty;
+}
+:lang(zh):is(p, h1, h2, h3, h4, h5, h6, figcaption, .home-activity-excerpt) {
+  text-wrap-style: balance;
+  line-break: strict;
+}

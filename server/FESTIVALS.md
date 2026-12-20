@@ -1,6 +1,6 @@
 # 节日服务端配置
 
-`src/lib/festivals.js` 是声明式目录和日历规则入口；`src/routes/festivals.js` 复用现有 `authRequired` / `adminOnly`，由 settings router 挂载。没有新增数据库表或迁移：配置 JSON 存在现有 `site_settings` 的 `festivals` 键中，不会改写其他设置。缺省使用当前万圣节 10 月 25 日至 11 月 1 日（上海时间）的效果。
+`src/lib/festivals.js` 是声明式目录和日历规则入口；`src/routes/festivals.js` 复用现有 `authRequired` / `adminOnly`，由 settings router 挂载。没有新增数据库表或迁移：配置 JSON 存在现有 `site_settings` 的 `festivals` 键中，不会改写其他设置。默认排期按上海时间计算，万圣节为 10 月 25 日至 11 月 1 日，圣诞节为 12 月 1 日至 26 日。已有配置保留原日期和开关。
 
 ## 接口
 

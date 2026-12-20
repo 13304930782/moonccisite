@@ -1,0 +1,29 @@
+.festival-preview {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  z-index: 1000;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 2px 12px #0003;
+  font-size: 13px;
+}
+.festival-controls {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  margin-top: 12px;
+}
+.festival-controls button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  min-height: 44px;
+  padding: 0 4px;
+}
+.festival-controls button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

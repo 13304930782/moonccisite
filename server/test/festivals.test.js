@@ -15,9 +15,9 @@ test('off wins, manual expiry returns auto, unimplemented cannot displace implem
   assert.equal(evaluate(c, now).active, null);
   c.mode = 'manual'; assert.equal(evaluate(c, now).reason, '手动指定');
   assert.equal(evaluate(c, now + 1000).reason, '自动命中');
-  c.modules.christmas.rule = { type: 'fixed', month: 10, day: 26, durationDays: 1 }; c.modules.christmas.priority = 1000;
+  c.modules.lantern.rule = { type: 'fixed', month: 10, day: 26, durationDays: 1 }; c.modules.lantern.priority = 1000;
   assert.equal(evaluate(c, now).active.id, 'halloween');
-  assert.equal(evaluate(c, now).modules.find(m => m.id === 'christmas').status, 'unimplemented');
+  assert.equal(evaluate(c, now).modules.find(m => m.id === 'lantern').status, 'unimplemented');
 });
 test('preheat crosses years, annual exception and cancellation take precedence', () => {
   const c = defaults(), h = c.modules.halloween;
@@ -40,23 +40,20 @@ test('Chinese lunar non-leap dates and Western/US floating dates match known dat
   assert.equal(evaluate(c,at('2036-02-01T00:00:00')).modules.find(m=>m.id==='halloween').status,'invalid-date');
 });
 test('strict declarative whitelist rejects scripts, unknown holidays, invalid dates and expired manual mode', () => {
-  for (const change of [c => c.modules['party-day'] = c.modules.halloween, c => c.modules['army-day'] = c.modules.halloween, c => c.html = '<script>', c => c.modules.halloween.options.src = 'https://bad', c => c.modules.halloween.rule.day = 32, c => c.modules.halloween.exceptions['2026'] = '2026-02-30', c => { c.mode = 'manual'; c.manual = {id:'christmas',expiresAt:'2090-01-01T00:00:00Z'}; }, c => { c.mode = 'manual'; c.manual = {id:'halloween',expiresAt:'2020-01-01T00:00:00Z'}; }]) { const c = defaults(); change(c); assert.throws(()=>validate(c)); }
+  for (const change of [c => c.modules['party-day'] = c.modules.halloween, c => c.modules['army-day'] = c.modules.halloween, c => c.html = '<script>', c => c.modules.halloween.options.src = 'https://bad', c => c.modules.halloween.rule.day = 32, c => c.modules.halloween.exceptions['2026'] = '2026-02-30', c => { c.mode = 'manual'; c.manual = {id:'lantern',expiresAt:'2090-01-01T00:00:00Z'}; }, c => { c.mode = 'manual'; c.manual = {id:'halloween',expiresAt:'2020-01-01T00:00:00Z'}; }]) { const c = defaults(); change(c); assert.throws(()=>validate(c)); }
   assert.equal(catalog.length,13); assert.deepEqual(validate(defaults()),defaults());
 });
 test('implemented conflicts obey priority then stable ID, with selection reasons', () => {
-  const c=defaults(), christmas=catalog.find(m=>m.id==='christmas');
-  christmas.implemented=true;
-  try {
-    c.modules.christmas.rule={type:'fixed',month:10,day:31,durationDays:1};
-    c.modules.christmas.priority=1000;
-    const now=at('2026-10-31T00:00:00');
-    assert.equal(evaluate(c,now).active.id,'christmas');
-    assert.equal(evaluate(c,now).modules.find(m=>m.id==='halloween').status,'overridden');
-    c.modules.christmas.priority=c.modules.halloween.priority;
-    assert.equal(evaluate(c,now).active.id,'christmas');
-    c.modules.christmas.enabled=false;
-    assert.equal(evaluate(c,now).active.id,'halloween');
-  } finally { christmas.implemented=false; }
+  const c=defaults();
+  c.modules.christmas.rule={type:'fixed',month:10,day:31,durationDays:1};
+  c.modules.christmas.priority=1000;
+  const now=at('2026-10-31T00:00:00');
+  assert.equal(evaluate(c,now).active.id,'christmas');
+  assert.equal(evaluate(c,now).modules.find(m=>m.id==='halloween').status,'overridden');
+  c.modules.christmas.priority=c.modules.halloween.priority;
+  assert.equal(evaluate(c,now).active.id,'christmas');
+  c.modules.christmas.enabled=false;
+  assert.equal(evaluate(c,now).active.id,'halloween');
 });
 
 test('missing options inherit defaults while explicit malformed modules are rejected', () => {
@@ -85,4 +82,17 @@ test('display levels limit active effects without changing saved options', () =>
   assert.deepEqual(h.options, original);
   h.options.header = false;
   assert.equal(evaluate(c, now).active.options.header, false);
+});
+
+test('Christmas follows Shanghai dates and preserves saved schedules and options', () => {
+  const c = defaults();
+  assert.equal(evaluate(c, at('2026-11-30T23:59:59')).active, null);
+  assert.equal(evaluate(c, at('2026-12-01T00:00:00')).active.id, 'christmas');
+  assert.equal(evaluate(c, at('2026-12-26T23:59:59')).active.options.hat, true);
+  assert.equal(evaluate(c, at('2026-12-27T00:00:00')).active, null);
+  c.modules.christmas.warmupDays = 0;
+  c.modules.christmas.options = {};
+  const saved = validate(c);
+  assert.equal(evaluate(saved, at('2026-12-20T12:00:00')).active, null);
+  assert.equal(evaluate(saved, at('2026-12-25T12:00:00')).active.options.home, true);
 });
