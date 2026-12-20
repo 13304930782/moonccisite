@@ -136,9 +136,14 @@
   width: 88px;
   height: 110px;
   flex: none;
-  background: url('./olaf.webp') no-repeat 0 0 / 6000% auto;
+  background: no-repeat 0 0 / 6000% auto;
   filter: drop-shadow(0 1px 1px #35526b70) drop-shadow(0 3px 4px #18304526);
 }
+.olaf:not(.poses-ready) {
+  background: url('./olaf-still.webp') center / contain no-repeat;
+  animation: none !important;
+}
+.olaf.poses-ready { background-image: url('./olaf-display.webp'); }
 .olaf {
   position: relative;
   order: -1;

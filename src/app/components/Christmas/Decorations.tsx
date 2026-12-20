@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { splitLocalePath } from '../../lib/locale';
 import keepsakes from './keepsakes.svg';
+import poses from './olaf-display.webp';
 import { reducedMotion } from '../../lib/motionPreference';
 import './Christmas.css';
 
@@ -13,9 +14,23 @@ function Olaf() {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const el = ref.current!;
+    const image = new Image();
+    image.fetchPriority = 'low';
+    function motion() {
+      if (reducedMotion()) {
+        el.classList.remove('poses-ready');
+        return;
+      }
+      if (!image.src) image.src = poses;
+      image.decode().then(() => {
+        if (el.isConnected && !reducedMotion()) el.classList.add('poses-ready');
+      }).catch(() => {}); // The still pose remains visible on a slow or failed download.
+    }
+    motion();
+    window.addEventListener('mooncci:motion-change', motion);
     let timer: number;
     function look(e: PointerEvent) {
-      if (e.pointerType !== 'mouse' || reducedMotion()) return;
+      if (e.pointerType !== 'mouse' || !el.classList.contains('poses-ready')) return;
       const box = el.getBoundingClientRect();
       const frame = Math.round(29.5 * (1 + Math.tanh((e.clientX - box.x) / 350)));
       el.style.setProperty('--look', frame * 100 / 59 + '%');
@@ -23,7 +38,11 @@ function Olaf() {
       timer = window.setTimeout(() => el.style.removeProperty('--look'), 750);
     }
     window.addEventListener('pointermove', look);
-    return () => { clearTimeout(timer); window.removeEventListener('pointermove', look); };
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('pointermove', look);
+      window.removeEventListener('mooncci:motion-change', motion);
+    };
   }, []);
   return <span ref={ref} className="olaf" aria-hidden="true"
     onAnimationEnd={e => { e.currentTarget.classList.remove(e.animationName); }} />;

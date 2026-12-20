@@ -125,7 +125,7 @@ test('shared shell, content components and theme retain approved bilingual navig
   'src/styles/editorial.css':'5f7d5a7d3caaa61dbc9e04806d0cb7398e940596', // Centered subscription form wraps on narrow screens.
   'src/styles/project-card.css':'08306a6737ea3bbf30b5792d54fe0c43a12421b7',
   'src/app/components/Header.tsx':'b93ebff809abae81a05ff931b64dd18b1d71999d', // Public festival slot and menu-contained language control.
-  'src/app/components/SiteFooter.tsx':'50944bc1c30b36f563741bb77148a019a13e6f5c', // Seasonal greeting lives in footer navigation.
+  'src/app/components/SiteFooter.tsx':'9fe297c0ebc5d3a9d58d187d2385e6f4efdab1df', // Seasonal greeting lives in footer navigation.
   'src/app/components/ContentUI.tsx':'5b27506739b3bab98c03a0878a8f6b2f179b890c', // Subscription field uses the floating label.
   // Approved slug URL wiring; card markup and styles are unchanged.
   'src/app/components/BlogCard.tsx':'7eecded041ce5501961d45ebbacd21e0924ba927',

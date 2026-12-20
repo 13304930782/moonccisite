@@ -9,7 +9,7 @@ import '../../styles/project-card.css';
 export function ProjectCard({ project: p, featured = false }: { project: any; featured?: boolean }) {
   const { t } = useI18n();
   const image = safeImageSrc(p.cover_image);
-  const icon = projectIcon(p);
+  const icon = projectIcon(p, true);
   if (featured) return (
     <Link className="project-card project-card--featured project-card--compact" to={localizedPath(`/projects/${p.slug}`,p.content_locale||'zh-CN')}>
       <div className="project-card-identity">

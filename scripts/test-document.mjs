@@ -89,7 +89,7 @@ const work={id:1,slug:'promptdock',name:'PromptDock',stage:'building',summary:'å
 const workLoad=p=>p==='/posts?pageSize=4'?Promise.resolve([]):p.startsWith('/projects/promptdock')?Promise.resolve(work):p.startsWith('/projects')?Promise.resolve({items:[work],total:1,page:1,pageSize:20}):load(p);
 const workHome=JSDOM.fragment((await renderDocument('/',workLoad)).html);
 assert.ok(workHome.querySelector('.footer-status').compareDocumentPosition(workHome.querySelector('.footer-top')) & 4);
-assert.match(workHome.querySelector('.footer-status iframe').getAttribute('src'),/^https:\/\/status\.moooncci\.cn\/badge\?/);
+assert.equal(workHome.querySelector('.footer-status iframe').getAttribute('src'),null);
 assert.ok(workHome.querySelector('.footer-links a[href="https://status.moooncci.cn/"]'));
 assert.ok(workHome.querySelector('.project-card--compact .project-card-icon'));
 assert.equal(workHome.querySelector('.project-card--compact h3').textContent,'PromptDock');

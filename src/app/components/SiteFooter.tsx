@@ -1,4 +1,5 @@
 import { FestivalSlot } from './Festivals/Entry';
+import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import { useMoonTheme } from '../context/ThemeContext';
 import { brandText } from '../lib/brand';
@@ -11,10 +12,21 @@ export function SiteFooter({ home = false }: { home?: boolean }) {
   const { theme } = useMoonTheme();
   const { data: settings } = useSiteSettings();
   const footer = settings?.footer || {};
-  const status = <div className="footer-status">
+  const badge = useRef<HTMLDivElement>(null);
+  const [nearFooter, setNearFooter] = useState(false);
+  useEffect(() => {
+    if (!badge.current || nearFooter) return;
+    if (!window.IntersectionObserver) { setNearFooter(true); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) setNearFooter(true);
+    }, {rootMargin: '180px'});
+    observer.observe(badge.current);
+    return () => observer.disconnect();
+  }, [home, nearFooter]);
+  const status = <div className="footer-status" ref={badge}>
     <iframe
       title={t("m_8bdc2dbf19")}
-      src={`https://status.moooncci.cn/badge?theme=${theme}`}
+      src={nearFooter ? `https://status.moooncci.cn/badge?theme=${theme}` : undefined}
       width="250"
       height="30"
       loading="lazy"

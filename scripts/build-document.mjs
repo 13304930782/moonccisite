@@ -11,6 +11,11 @@ await build({define:{'process.env.NODE_ENV':JSON.stringify('production')},config
     rollupOptions:{output:{entryFileNames:'document.mjs',chunkFileNames:'chunks/[name]-[hash].mjs'}}}
 });
 const manifest=JSON.parse(await fs.readFile('dist/asset-manifest.json','utf8'));
+// Both locales await the source catalog before hydration.
+const catalog = Object.entries(manifest).find(([key]) => key.startsWith('_zh-compact-'))?.[1].file;
+if (!catalog) throw Error('Missing source language catalog');
+const index = await fs.readFile('dist/index.html','utf8');
+await fs.writeFile('dist/index.html',index.replace('<head>',`<head>\n    <link rel="preload" as="fetch" crossorigin href="/${catalog}">`));
 const assets={};
 for(const [key,entry] of Object.entries(manifest)) {
   if(!entry.isDynamicEntry&&key!=='index.html')continue;

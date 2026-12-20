@@ -475,6 +475,8 @@ export default function WeatherCompanion() {
 
   useEffect(() => {
     if (!mount.current || collapsed || disabled) return;
+    const slot = mount.current.parentElement!;
+    let replaced = !!slot.querySelector('.olaf');
     const engine = GrokBall.create(mount.current, {
       emotion: '02',
       color: theme === 'dark' ? '#d9d9d9' : '#292929',
@@ -482,15 +484,21 @@ export default function WeatherCompanion() {
       label: t("m_78b7452b95"),
       lite: false,
       idle: false,
-      autostart: !reduced && !document.hidden,
+      autostart: !replaced && !reduced && !document.hidden,
     });
     ball.current = engine;
     const syncEmotion = () => setDisplayedEmotion(engine.emotionId || '02');
     engine.on('change', syncEmotion);
     syncEmotion();
-    const visibility = () => engine.setActive(!reduced && !document.hidden);
+    const visibility = () => engine.setActive(!replaced && !reduced && !document.hidden);
+    const replacement = new MutationObserver(() => {
+      replaced = !!slot.querySelector('.olaf');
+      visibility();
+    });
+    replacement.observe(slot, {childList:true});
     const gaze = (event: PointerEvent) => {
       if (
+        replaced ||
         reduced ||
         passwordFocused.current ||
         document.hidden ||
@@ -515,6 +523,7 @@ export default function WeatherCompanion() {
       window.removeEventListener('pointermove', gaze);
       window.removeEventListener('blur', clear);
       document.documentElement.removeEventListener('pointerleave', clear);
+      replacement.disconnect();
       engine.off('change', syncEmotion);
       engine.destroy();
       ball.current = null;
