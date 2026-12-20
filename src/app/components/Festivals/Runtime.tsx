@@ -1,5 +1,6 @@
 import { useI18n } from '../../i18n';
 import {Component, useEffect, useRef, useSyncExternalStore, type ComponentType, type ReactNode} from 'react';
+import {takeHomeFestival} from './homeStartup';
 import {api} from '../../lib/api';
 import type {SlotName} from './Entry';
 import {installTheme,environment,type FestivalEnvironment,type ThemeEffects} from './lifecycle';
@@ -32,10 +33,11 @@ function start(interior: boolean) {
     let delay = 60000;
     const requestedAt = performance.now();
     try {
-      const result = await api(preview ? '/settings/festivals/preview' : '/settings/festivals/active', {
+      const pending = takeHomeFestival();
+      const result = await ((!preview && !interior && pending) || api(preview ? '/settings/festivals/preview' : '/settings/festivals/active', {
         method:preview ? 'POST' : 'GET', readOnly:true, cache:'no-store', signal:controller.signal,
         ...(preview ? {body:JSON.stringify({festivalId:preview.festivalId,at:preview.at})} : {}),
-      });
+      }));
       if (closed || version !== generation) return;
       const active:Active|null = interior && !result.active?.options.interior ? null : result.active;
       delay = preview ? Math.min(60000,preview.expiresAt-Date.now()) : Math.min(60000,Date.parse(result.nextCheckAt)-Date.parse(result.serverTime));

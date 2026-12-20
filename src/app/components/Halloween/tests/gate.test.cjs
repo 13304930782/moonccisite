@@ -8,6 +8,7 @@ function fixture(inRange,off,storageDenied=false){
  const exports={};const code=ts.transpileModule(fs.readFileSync('src/app/components/Festivals/Runtime.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
  new Function('exports','require','localStorage','sessionStorage','window','document','setTimeout','clearTimeout',code)(exports,name=>{
   const localized=require('../../../../../test/helpers/i18n.cjs').fixture(name);if(localized)return localized;
+  if(name==='./homeStartup')return {takeHomeFestival:()=>undefined};
   if(name==='./controls.css')return {};
   if(name==='./lifecycle')return {installTheme:()=>()=>{}};
   if(name==='react-router-dom')return {useLocation:()=>({pathname:result.path||'/'})};

@@ -225,6 +225,22 @@ const { catalog, defaults, validate, evaluate } = require('../server/src/lib/fes
     assert.equal(requests.filter(item => item.role === 'admin' && /festivals\/(active|preview)$/.test(item.path) && item.method === 'GET').length, 0);
     now = Date.parse('2026-12-20T12:00:00+08:00');
     config = defaults();
+    const fast = await makePage('user');
+    await fast.emulateMedia({reducedMotion:'no-preference'});
+    const loaded = [];
+    fast.on('request', r => loaded.push(new URL(r.url()).pathname));
+    let releaseCatalog;
+    const hold = new Promise(resolve => { releaseCatalog = resolve; });
+    await fast.route('**/zh-compact-*.json', async route => { await hold; await route.continue(); });
+    await fast.route('**/olaf-nose-*.webp', route => route.abort());
+    const early = fast.waitForRequest('**/olaf-idle-*.webp', {timeout:6000});
+    await fast.goto('http://127.0.0.1:4997/',{waitUntil:'commit'});
+    try { await early; } finally { releaseCatalog(); }
+    await fast.locator('.olaf.poses-ready').waitFor({timeout:6000});
+    await fast.waitForFunction(() => getComputedStyle(document.querySelector('.olaf')).backgroundImage.includes('olaf-dance-'),null,{timeout:8000});
+    assert.equal(loaded.filter(path => path.endsWith('/festivals/active')).length,1);
+    assert.ok(!loaded.some(path => /olaf-(display|shake|throw)-/.test(path)));
+    await fast.close();
     const visitor = await makePage('user');
     await visitor.goto('http://127.0.0.1:4997/');
     const card = visitor.getByRole('dialog', { name: '祝你圣诞快乐！' });

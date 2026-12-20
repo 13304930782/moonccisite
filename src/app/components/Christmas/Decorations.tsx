@@ -4,33 +4,91 @@ import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { splitLocalePath } from '../../lib/locale';
 import keepsakes from './keepsakes.svg';
-import poses from './olaf-display.webp';
+import idle from './olaf-idle.webp';
+import nose from './olaf-nose.webp';
+import dance from './olaf-dance.webp';
+import feet from './olaf-feet.webp';
+import carrot from './olaf-carrot.webp';
+import rebuild from './olaf-rebuild.webp';
+import lookAround from './olaf-look.webp';
+import wave from './olaf-wave.webp';
+import spin from './olaf-spin.webp';
+import ice from './olaf-ice.webp';
+import shake from './olaf-shake.webp';
+import reply from './olaf-throw.webp';
 import { reducedMotion } from '../../lib/motionPreference';
 import './Christmas.css';
 
 export const theme = { className: 'christmas', styles: '' };
 
+const idleLoop = [idle, nose, idle, dance, idle, feet, idle, carrot, idle, rebuild, idle, nose];
+const decoded = new Map<string,Promise<void>>();
+function loadStrip(url: string) {
+  let ready = decoded.get(url);
+  if (!ready) {
+    const image = new Image();
+    image.src = url;
+    ready = image.decode().catch(error => { decoded.delete(url); throw error; });
+    decoded.set(url,ready);
+  }
+  return ready;
+}
+
 function Olaf() {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const el = ref.current!;
-    const image = new Image();
-    image.fetchPriority = 'low';
+    const button = el.closest('button')!;
+    let stopped = false;
+    let step = 0;
+    let nextReady = false;
+    let timer: number;
+    function prepare(name: string, url: string) {
+      loadStrip(url).then(() => {
+        if (!stopped) el.style.setProperty(name, 'url("' + url + '")');
+      }).catch(() => {}); // Keep the current pose if an optional strip fails.
+    }
+    function next() {
+      const upcoming = idleLoop[(step + 1) % idleLoop.length];
+      nextReady = false;
+      loadStrip(upcoming).then(() => { nextReady = true; }).catch(() => {
+        // Skip an unavailable pose and continue the sequence with the idle strip.
+        step = (step + 1) % idleLoop.length;
+        nextReady = true;
+      });
+    }
+    function advance(e: AnimationEvent) {
+      if (e.animationName !== 'winter-poses' || !nextReady) return;
+      step = (step + 1) % idleLoop.length;
+      el.style.setProperty('--rest', 'url("' + idleLoop[step] + '")');
+      next();
+    }
     function motion() {
       if (reducedMotion()) {
         el.classList.remove('poses-ready');
         return;
       }
-      if (!image.src) image.src = poses;
-      image.decode().then(() => {
-        if (el.isConnected && !reducedMotion()) el.classList.add('poses-ready');
-      }).catch(() => {}); // The still pose remains visible on a slow or failed download.
+      loadStrip(idle).then(() => {
+        if (stopped || reducedMotion()) return;
+        el.classList.add('poses-ready');
+        if (matchMedia('(any-pointer:fine)').matches) prepare('--gaze',lookAround);
+        next();
+      }).catch(() => {});
+    }
+    function interact() {
+      if (reducedMotion()) return;
+      prepare('--wave',wave);
+      prepare('--spin',spin);
+      prepare('--ice',ice);
     }
     motion();
     window.addEventListener('mooncci:motion-change', motion);
-    let timer: number;
+    el.addEventListener('animationiteration',advance);
+    button.addEventListener('pointerenter',interact);
+    button.addEventListener('focus',interact);
     function look(e: PointerEvent) {
       if (e.pointerType !== 'mouse' || !el.classList.contains('poses-ready')) return;
+      if (!el.style.getPropertyValue('--gaze')) return;
       const box = el.getBoundingClientRect();
       const frame = Math.round(29.5 * (1 + Math.tanh((e.clientX - box.x) / 350)));
       el.style.setProperty('--look', frame * 100 / 59 + '%');
@@ -39,7 +97,11 @@ function Olaf() {
     }
     window.addEventListener('pointermove', look);
     return () => {
+      stopped = true;
       clearTimeout(timer);
+      el.removeEventListener('animationiteration',advance);
+      button.removeEventListener('pointerenter',interact);
+      button.removeEventListener('focus',interact);
       window.removeEventListener('pointermove', look);
       window.removeEventListener('mooncci:motion-change', motion);
     };
@@ -55,6 +117,12 @@ function Golem() {
   const home = document.querySelector('.home-hero:has(.christmas-home)');
   useEffect(() => {
     const golem = ref.current!;
+    const target = document.querySelector<HTMLElement>('.olaf');
+    if (!reducedMotion() && target) {
+      for (const [name,strip] of [['--shake',shake],['--reply',reply]]) {
+        loadStrip(strip).then(() => target.style.setProperty(name, 'url("' + strip + '")')).catch(() => {});
+      }
+    }
     const ball = document.createElement('i');
     ball.className = 'winter-ball';
     document.body.append(ball);

@@ -1,3 +1,4 @@
+import { prepareHomeFestival } from './app/components/Festivals/homeStartup';
 import { installMotionPreference } from './app/lib/motionPreference';
 import { AppErrorBoundary, StartupComplete } from './app/components/AppErrorBoundary';
 import {ensureMessages} from './app/i18n';
@@ -32,7 +33,9 @@ import { isChunkErrorHandled } from './app/lib/recoverableChunk';
   const app = <AppErrorBoundary><App documentData={documentData}/><StartupComplete /></AppErrorBoundary>;
   async function start() {
     try {
-      await ensureMessages(splitLocalePath(window.location.pathname).locale);
+      const {pathname,locale} = splitLocalePath(window.location.pathname);
+      if (pathname === '/') prepareHomeFestival();
+      await ensureMessages(locale);
       if (seed) hydrateRoot(root, app); else createRoot(root).render(app);
     } catch {
       const notice=document.createElement('p');notice.setAttribute('role','alert');
