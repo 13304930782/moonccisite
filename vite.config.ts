@@ -50,7 +50,8 @@ export default defineConfig({
     },
   },
   build: {
-    // Keep the existing JS budget while adding the mail setup route.
+    // Keep native optional chaining on Chromium versions with the spread-call fix.
+    target: ['es2020', 'edge91', 'chrome91', 'firefox78', 'safari14'],
     minify: 'terser',
     terserOptions: { maxWorkers: 4, ecma: 2020, module: true, format: { comments: /^! Third-party notices: \/THIRD_PARTY_LICENSES\.txt $/ }, compress: { passes: 8, ecma: 2020 } },
     manifest: 'asset-manifest.json',
