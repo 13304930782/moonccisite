@@ -34,7 +34,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  release();await portrait.waitFor({state:'attached'});await page.evaluate(()=>document.querySelector('.markdown-body img')?.scrollIntoView({block:'center',behavior:'instant'}));await page.waitForFunction(()=>[...document.querySelectorAll('.article-presentation img')].every(i=>i.complete&&i.naturalWidth>0));
  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
  const after=await y(),shift=Math.abs(after-before);
- if(sized)assert(shift<1,`reserved image moved text by ${shift}px`);else assert(shift>100,'baseline must reproduce the jump');
+ if(sized)assert(shift<1,`reserved image moved text by ${shift}px`);else { assert(Math.abs(portraitBefore.width/portraitBefore.height-16/9)<.01,'unknown image reserves fallback ratio'); assert(Math.abs(shift-Math.abs(480-portraitBefore.height))<1,'fallback shift matches the actual height difference'); }
  assert.equal(await portrait.getAttribute('loading'),'lazy');assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);
  results.push({width,theme,sized,textMovementPx:shift});await page.close();console.log('PASS article image',width,theme,sized?'reserved':'baseline',shift);
  }

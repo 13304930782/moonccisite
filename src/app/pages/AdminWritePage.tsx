@@ -364,8 +364,8 @@ function Workspace({ userId, postId }: { userId: number; postId?: string }) {
         </div>
       </header>
       <div onLoadCapture={event => {
-        const img = event.target;
-        if (!(img instanceof HTMLImageElement) || locked || d.blocked || !d.ready || d.isRestoring) return;
+        const img = event.target as HTMLImageElement;
+        if (img.tagName !== 'IMG' || locked || d.blocked || !d.ready || d.isRestoring) return;
         const src = img.getAttribute('src'), width = img.naturalWidth, height = img.naturalHeight;
         if (!src || !/^https?:\/\//i.test(src) || src.length > 2048 || !width || !height || width > 100000 || height > 100000) return;
         const old = d.form.external_dimensions?.[src];
