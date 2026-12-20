@@ -49,7 +49,7 @@ const {chromium}=require('playwright');
   for(const width of [1920,1280,1024,768,375])for(const dark of [false,true]){
    await page.setViewportSize({width,height:1000});
    for(const path of ['/search?q=hello','/category/'+title,'/article/1']){
-    await page.goto(base+path);await page.locator(path==='/article/1'?'.detail-title':'.discovery-results .blog-card').waitFor();
+    await page.goto(base+path);await page.locator(path==='/article/1'?'.detail-title':'.discovery-results article.blog-card').waitFor();
     await page.evaluate(d=>{document.documentElement.classList.toggle('dark',d);document.documentElement.dataset.moonTheme=d?'dark':'light';},dark);
     if(path==='/article/1'&&width<1280){await page.getByRole('button',{name:/^目录/}).click();assert.ok(await page.locator('#article-narrow-directory').isVisible());}
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${path} ${width} ${dark} overflow`);
