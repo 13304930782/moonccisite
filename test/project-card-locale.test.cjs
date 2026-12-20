@@ -16,7 +16,7 @@ function load(file,locale){
   if(name.endsWith('/i18n'))return {useI18n:()=>({t:(key,params)=>translate(locale,key,params),locale})};
   if(name.endsWith('/ContentUI'))return {labels:contentLabels};
   if(name.endsWith('.css'))return {};
-  if(/\.(png|webp|svg)$/.test(name))return name;
+  if(/\.(png|webp|svg)(\?no-inline)?$/.test(name))return name.split("?")[0];
   if(fixture(name))return fixture(name);
   return name.startsWith('.')?load(path.resolve(path.dirname(file),name)+'.ts',locale):require(name);
  },mod,mod.exports);
