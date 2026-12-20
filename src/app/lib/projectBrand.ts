@@ -1,5 +1,5 @@
 import promptDockIcon from '../../assets/projects/promptdock-icon.png';
-import promptDockSmall from '../../assets/projects/promptdock-small.webp';
+import promptDockSmall from '../../assets/projects/promptdock-small.webp?no-inline';
 import { safeImageSrc } from './safeUrl';
 
 // Official asset supplied with the accepted design; source:
