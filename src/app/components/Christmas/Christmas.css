@@ -445,6 +445,17 @@ html.christmas :is(.articles-v2,.article-route)::after {
   top: max(175px, 37vh);
   background-position: right top;
 }
+/* The reading rail moves into the right margin at 1280px. */
+@media (max-width: 1359px) {
+  html.christmas .articles-v2::before, html.christmas .articles-v2::after {
+    content: none;
+  }
+}
+@media (min-width: 1280px) and (max-width: 1359px) {
+  html.christmas .article-route::before, html.christmas .article-route::after {
+    content: none;
+  }
+}
 @media (min-width: 1100px) and (max-width: 1279px) {
   html.christmas .article-route::before, html.christmas .article-route::after {
     width: min(96px, 50% - 525px);
