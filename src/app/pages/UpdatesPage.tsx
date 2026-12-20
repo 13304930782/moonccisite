@@ -246,7 +246,7 @@ function UpdateRow({ item }: { item: UpdateActivity }) {
   const position = frame ? `${frame.x * 100}% ${frame.y * 100}%` : '50% 30%';
   const text = updateText(item), titleId = `updates-title-${item.activity_id}`;
   const date = new Date(item.published_at);
-  return <Link to={safeRoutePath(item.path)} className="updates-row" data-activity={item.activity_id} aria-labelledby={titleId}>
+  return <Link to={safeRoutePath(item.path)} state={{articleCover:item.type === 'post' && !!src}} className="updates-row" data-activity={item.activity_id} aria-labelledby={titleId}>
     <div className="updates-copy"><div className="updates-meta">
       <span className="updates-badge" data-type={item.type}>{filters.find(([key]) => key === item.type)?.[1] || t("m_3055a035f0")}</span>
       <time dateTime={Number.isNaN(date.getTime()) ? undefined : item.published_at}>{Number.isNaN(date.getTime()) ? t("m_0a680746ce") : t("m_d3e3f512cb", {v0: date.getMonth() + 1, v1: date.getDate()})}</time>

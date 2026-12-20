@@ -41,7 +41,7 @@ function HomeActivityRow({ item, posts, postsLoading }: { item: Activity; posts:
   const post = cached || article.data;
   const text = homeActivityText(item);
   const titleId = `home-activity-${item.activity_id}-title`;
-  return <Link to={item.type === 'post' && post ? articlePath(post, post.content_locale) : safeRoutePath(item.path)} className="home-activity-row" aria-labelledby={titleId}>
+  return <Link to={item.type === 'post' && post ? articlePath(post, post.content_locale) : safeRoutePath(item.path)} state={{articleCover:!!safeImageSrc(post?.cover_image)}} className="home-activity-row" aria-labelledby={titleId}>
     <div className="home-activity-copy">
       <div className="home-activity-meta">
         <span className="home-activity-label" data-type={item.type}>{t(labels[item.type] || t("m_3055a035f0"))}</span>
@@ -71,7 +71,7 @@ export function HomePostList({ posts }: { posts: HomePost[] }) {
       const date = post.updated_at || post.published_at || post.created_at || null;
       const text = homeActivityText({ type: 'post', title: post.title, excerpt: post.summary });
       const titleId = `home-post-${post.id}-title`;
-      return <Link key={post.id} to={articlePath(post, post.content_locale)} className="home-activity-row home-post-row" aria-labelledby={titleId}>
+      return <Link key={post.id} to={articlePath(post, post.content_locale)} state={{articleCover:!!safeImageSrc(post?.cover_image)}} className="home-activity-row home-post-row" aria-labelledby={titleId}>
         <div className="home-activity-copy">
           <div className="home-activity-meta">{post.category_display_name || post.category || (Array.isArray(post.tags) && post.tags.slice(0, 3).join(' / ')) || t("m_7d5a89f6b1")}</div>
           <h3 className="home-activity-title" id={titleId} lang={post.content_locale || 'zh-CN'}>{text.title}</h3>

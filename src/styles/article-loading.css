@@ -22,3 +22,14 @@
   .article-loading-title { margin-top:16px; }
   .article-loading-body { padding-top:24px; }
 }
+
+/* List navigation knows whether the destination has a cover. */
+.article-loading:has(.article-loading-cover) { width:min(var(--container),calc(100% - 48px)); padding-top:32px; }
+.article-loading:has(.article-loading-cover) .article-loading-title { margin-top:28px; }
+.article-loading .article-loading-cover { margin-top:32px; aspect-ratio:16/9; border-radius:14px; }
+.article-loading:has(.article-loading-cover) .article-loading-body { max-width:var(--col); margin:auto; padding-top:48px; }
+@media (max-width:600px) {
+  .article-loading:has(.article-loading-cover) { width:calc(100% - 32px); padding-top:24px; }
+  .article-loading .article-loading-cover { aspect-ratio:4/3; }
+  .article-loading:has(.article-loading-cover) .article-loading-body { padding-top:24px; }
+}

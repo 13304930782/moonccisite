@@ -50,5 +50,5 @@ export function BlogCard({
       </div>
     </article>
   );
-  return id ? <Link to={articlePath({id,slug}, contentLocale)}>{content}</Link> : content;
+  return id ? <Link state={{articleCover:!!src}} to={articlePath({id,slug}, contentLocale)}>{content}</Link> : content;
 }

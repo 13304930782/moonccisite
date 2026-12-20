@@ -127,8 +127,8 @@ test('shared shell, content components and theme retain approved bilingual navig
   'src/app/components/Header.tsx':'b93ebff809abae81a05ff931b64dd18b1d71999d', // Public festival slot and menu-contained language control.
   'src/app/components/SiteFooter.tsx':'9fe297c0ebc5d3a9d58d187d2385e6f4efdab1df', // Seasonal greeting lives in footer navigation.
   'src/app/components/ContentUI.tsx':'f94c60d7b178cdb29b5e9b8b67c09b8e4949cb0c', // Layout-specific placeholders retain cancellation.
-  // Approved slug URL wiring; card markup and styles are unchanged.
-  'src/app/components/BlogCard.tsx':'7eecded041ce5501961d45ebbacd21e0924ba927',
+  // Pass cover presence in navigation state without changing rendered card markup.
+  'src/app/components/BlogCard.tsx':'d67193aa9b7739fa6568837bf1b21ae04382e163',
   'src/app/components/ProjectCard.tsx':'715f48daa905fc93832529f9d2f423c349e1e931', // Card uses a thumbnail of the official icon.
   'src/app/context/ThemeContext.tsx':'932fb812fd54cfdbbe367c89771120c7db6cd193',
  };

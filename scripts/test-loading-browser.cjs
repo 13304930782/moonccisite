@@ -24,5 +24,36 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),{chrom
    await page.screenshot({path:`.cache/loading-qa/${path}-${width}-${dark}.png`});
  }
  }
+ // A delayed session restore must not replace published content with a second loader.
+ const visitor=await browser.newPage({locale:'zh-CN'});
+ visitor.setDefaultTimeout(8000);
+ let restore,reads=0;
+ const session=new Promise(resolve=>{ restore=resolve; });
+ await visitor.route('**/api/**',async route=>{
+   const path=new URL(route.request().url()).pathname;
+   let json={items:[],total:0};
+   if(path==='/api/auth/session'){await session; json={user:{id:2,username:'Visitor',role:'user'}};}
+   if(path==='/api/settings/site')json={brand:{},hero:{},footer:{},weather:{enabled:false}};
+   if(path==='/api/now'){reads++;json={content:'Visible while signing in',updated_at:'2026-12-19'};}
+   if(path==='/api/posts')json=[{id:14,status:'published',slug:'test-article',title:'cover',summary:'text',cover_image:'/favicon.ico',tags:[],created_at:'2026-12-19'}];
+   if(path.startsWith('/api/posts/'))return;
+   await route.fulfill({json});
+ });
+ await visitor.goto('http://127.0.0.1:4999/',{waitUntil:'domcontentloaded'});
+ const note=await visitor.locator('.now-panel .markdown-body').elementHandle();
+ restore();
+ await visitor.locator('.header-account summary').waitFor();
+ await visitor.waitForTimeout(300);
+ assert.equal(reads,1);
+ assert.ok(await note.evaluate(el=>el.isConnected));
+ await visitor.locator('.home-post-row').first().click();
+ const cover=visitor.locator('.article-loading-cover');
+ await cover.waitFor();
+ for(const width of [1440,390]){
+   await visitor.setViewportSize({width,height:900});
+   const box=await cover.boundingBox();
+   assert.ok(Math.abs(box.width/box.height-(width>600?16/9:4/3))<0.01);
+ }
+ await visitor.close();
  assert.deepEqual(errors,[]);console.log('PASS: article bounded loading/error, cancel/retry, compact home loading, desktop/mobile light/dark.');
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.httpServer.close(resolve));}})().catch(e=>{console.error(e);process.exitCode=1;});
