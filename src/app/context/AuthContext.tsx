@@ -56,6 +56,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await documentReady;
       if (version !== authVersion.current) return null;
       if (!data.user) clearAuthCache();
+      // The initial session restores the current visitor. Already rendered public
+      // content belongs to this same visit, so avoid clearing it on first paint.
+      if (version === 0 && loading) previousUser.current = data.user?.id;
       startTransition(()=>setUser(data.user));
       return data.user;
     } catch (error) {

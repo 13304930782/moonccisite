@@ -98,7 +98,7 @@
     position: relative;
     /* Paint into the existing gap above updates without moving the feed. */
     --village-height: 92px;
-    --village-width: 244px;
+    --village-width: 198px;
     padding-bottom: var(--village-height);
     margin-bottom: calc(-1 * var(--village-height));
     background: url('./christmas-village.svg') right bottom / var(--village-width) auto no-repeat;
@@ -106,13 +106,13 @@
   @media (max-width: 1023px) {
     .home-v2 .home-hero:has(.christmas-home) {
       --village-height: 52px;
-      --village-width: 148px;
+      --village-width: 108px;
     }
   }
   @media (max-width: 640px) {
     .home-v2 .home-hero:has(.christmas-home) {
       --village-height: 40px;
-      --village-width: 112px;
+      --village-width: 84px;
     }
   }
   .home-hero:has(.christmas-home)::before,
@@ -238,7 +238,7 @@
     position: absolute;
     bottom: 0;
     left: auto;
-    right: 192px;
+    right: 160px;
   }
 }
 .snow-golem[aria-pressed=true] { --row: 57.142857%; }

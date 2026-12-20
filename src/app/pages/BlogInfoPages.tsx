@@ -1,3 +1,4 @@
+import { ContentSkeleton } from "../components/ContentUI";
 import { useI18n } from '../i18n';
 import {useState} from 'react';
 
@@ -16,4 +17,4 @@ function Icon({src,name}:{src:string;name:string}){const [failed,setFailed]=useS
 export function AboutPage(){
   const { t } = useI18n();const resource=useResource('/settings/blog-pages');const about=resource.data?.about;return <SitePage narrow className="about-page"><PageHeading eyebrow="ABOUT" title={t("m_89ae6c0fdf")} back={<SiteBack className="about-back-pill"/>}/><ResourceState resource={resource}>{about?<AboutContent about={about}/>:<EmptyState>{t("m_f4287c1dbf")}</EmptyState>}</ResourceState></SitePage>;}
 export function LinksPage(){
-  const { t } = useI18n();const resource=useResource('/settings/blog-pages');const links=resource.data?.links||[];return <SitePage><PageHeading eyebrow="LINKS" title={t("m_c2a2f8293d")}><p>{t("m_5a03f65691")}</p></PageHeading><ResourceState resource={resource}>{links.length?<div className="friend-grid">{links.map((l:any,i:number)=><a className="friend-link" key={`${l.url}-${i}`} href={safeHref(l.url)} target="_blank" rel="noopener noreferrer"><Icon src={friendIcon(l.icon,l.url)} name={l.name}/><div><h2>{l.name} ↗</h2><p>{l.description}</p></div></a>)}</div>:<EmptyState>{t("m_8f26345d6a")}</EmptyState>}</ResourceState></SitePage>;}
+  const { t } = useI18n();const resource=useResource('/settings/blog-pages');const links=resource.data?.links||[];return <SitePage><PageHeading eyebrow="LINKS" title={t("m_c2a2f8293d")}><p>{t("m_5a03f65691")}</p></PageHeading><ResourceState resource={resource} loadingContent={<ContentSkeleton kind="links" rows={6}/>}>{links.length?<div className="friend-grid">{links.map((l:any,i:number)=><a className="friend-link" key={`${l.url}-${i}`} href={safeHref(l.url)} target="_blank" rel="noopener noreferrer"><Icon src={friendIcon(l.icon,l.url)} name={l.name}/><div><h2>{l.name} ↗</h2><p>{l.description}</p></div></a>)}</div>:<EmptyState>{t("m_8f26345d6a")}</EmptyState>}</ResourceState></SitePage>;}

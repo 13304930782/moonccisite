@@ -4,6 +4,7 @@ import '../../styles/content-discovery.css';
 import { searchExcerpt } from '../lib/searchExcerpt';
 import {useSearchParams} from 'react-router-dom';
 import {Pagination,PageData} from './ContentUI';
+import { PostListSkeleton } from './ListSkeletons';
 import { BlogCard } from "./BlogCard";
 import { ResourceState, useResource } from "./ContentUI";
 
@@ -36,7 +37,7 @@ export function PostResults({
   },[resource.loading,resource.error,resource.data,page,params,setParams]);
 
   return (
-    <ResourceState resource={resource}>
+    <ResourceState resource={resource} loadingContent={<PostListSkeleton />}>
       {resource.data && <p className="muted" role="status">{t("m_76e547a8fa")} {resource.data.total}  {t("m_9f115826f3")}</p>}
       {!posts.length && <div className="quiet-state"><p>{t(empty)}</p>{emptyAction}</div>}
       <div className="post-grid discovery-results">

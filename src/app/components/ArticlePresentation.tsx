@@ -28,6 +28,20 @@ export function ArticlePresentation({ post, preview = false, views = null,progre
   const old=isArticleOld(post.updated_at || post.published_at || post.created_at,now);
   const headings = useMemo(()=>headingsFor(content,2).filter(h=>h.level===2||h.level===3),[content]);
   const cover=safeImageSrc(post.cover_image),[palette,setPalette]=useState<{src:string;value:string}|null>(null);
+  useEffect(() => {
+    const image = articleRef.current?.querySelector<HTMLImageElement>('.hero-card img');
+    if (!image || image.complete) return;
+    const frame = image.parentElement!;
+    const done = () => frame.classList.remove('skeleton-shimmer');
+    frame.classList.add('skeleton-shimmer');
+    image.addEventListener('load',done);
+    image.addEventListener('error',done);
+    return () => {
+      image.removeEventListener('load',done);
+      image.removeEventListener('error',done);
+      done();
+    };
+  },[cover]);
   useEffect(()=>cover?loadCoverGradient(cover,value=>setPalette({src:cover,value})):undefined,[cover]);
   useEffect(()=>{if(!preview)window.dispatchEvent(new Event('mooncci:article-rail-ready'));return()=>{if(!preview)window.dispatchEvent(new Event('mooncci:article-rail-ready'));};},[preview,headings.length]);
   const bandStyle=palette?.src===cover?{'--band-bg':palette.value} as CSSProperties:undefined;

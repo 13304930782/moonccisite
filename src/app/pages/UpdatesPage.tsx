@@ -202,7 +202,19 @@ function UpdatesFeed({ type, page, onMore, onFirst }: { type: string; page: numb
   return <div ref={root} className="updates-feed" aria-busy={!complete && !error}>
     <div className="updates-feed-content">
     {switching && <p className="updates-transition" role="status">{t(resource.error || backfillError ? '{requested}更新加载失败，当前仍显示{shown}更新' : '正在更新{requested}，当前仍显示{shown}更新', {requested: t(filters.find(([key]) => key === type)![1]), shown: t(filters.find(([key]) => key === shownType)![1])})}</p>}
-    {!items.length && !error && !complete && <div className="updates-skeleton" role="status" aria-label={t("m_3f0ee082d2")}>{Array.from({ length: 8 }, (_, i) => <div key={i}><span /><span /><span /></div>)}</div>}
+    {!items.length && !error && !complete && <div className="updates-skeleton" role="status" aria-label={t("m_3f0ee082d2")}>
+      <div className="updates-month-heading" aria-hidden="true"><span /><span /></div>
+      {Array.from({length: 8}, (_, index) => <div key={index} className="updates-placeholder" aria-hidden="true">
+        <div className="updates-copy">
+          <div className="updates-meta"><span /><span /></div>
+          {type === 'update' ? <p className="updates-note"><span /></p> : <>
+            <h3><span /></h3>
+            <p className="updates-excerpt"><span /></p>
+          </>}
+        </div>
+        {type === 'post' && <span className="updates-cover" />}
+      </div>)}
+    </div>}
     {groups.map(group => <section key={group.key} className="updates-month" id={`g-${group.key}`} aria-labelledby={`heading-${group.key}`}>
       <h2 id={`heading-${group.key}`} className="updates-month-heading"><span>{group.label}</span><small>{group.items.length} {t("m_f004f1d84c")}</small></h2>
       {group.items.map(item => <UpdateRow key={item.activity_id} item={item} />)}

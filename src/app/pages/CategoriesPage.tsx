@@ -1,3 +1,4 @@
+import { ContentSkeleton } from "../components/ContentUI";
 import { useI18n } from '../i18n';
 import '../../styles/content-discovery.css';
 
@@ -11,7 +12,7 @@ export default function CategoriesPage() {
       <PageHeading eyebrow="INDEX" title={t("m_01c4d76e3d")}>
         <p>{t("m_1442263c42")}</p>
       </PageHeading>
-      <ResourceState resource={resource}>
+      <ResourceState resource={resource} loadingContent={<ContentSkeleton kind="grid" rows={6}/>}>
         <div className="project-grid">
           {(resource.data || []).map((item: any) => (
             <Link

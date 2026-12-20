@@ -24,11 +24,11 @@
 .updates-v2 .updates-header-column { display: flow-root; min-width: 0; }
 .updates-v2 .updates-feed { position: relative; }
 .updates-v2 .updates-feed-content { min-width: 0; }
-.updates-v2 .updates-month { padding-top: 24px; scroll-margin-top: 52px; }
+.updates-v2 :is(.updates-month, .updates-skeleton) { padding-top: 24px; scroll-margin-top: 52px; }
 .updates-v2 .updates-month-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 0 20px; margin: 0 0 6px; font-size: 15px; line-height: 1.6; font-weight: 600; scroll-margin-top: 88px; }
 .updates-v2 .updates-month-heading small { font-size: 13px; font-weight: 400; color: var(--updates-muted); }
-.updates-v2 .updates-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px 20px; border-radius: 14px; color: var(--foreground); text-decoration: none; overflow-wrap: anywhere; }
-.updates-v2 .updates-row + .updates-row { margin-top: 4px; }
+.updates-v2 :is(.updates-row, .updates-placeholder) { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px 20px; border-radius: 14px; color: var(--foreground); text-decoration: none; overflow-wrap: anywhere; }
+.updates-v2 :is(.updates-row, .updates-placeholder) + :is(.updates-row, .updates-placeholder) { margin-top: 4px; }
 .updates-v2 .updates-copy { min-width: 0; flex: 1; }
 .updates-v2 .updates-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--updates-muted); font-size: 13px; line-height: 1.5; }
 .updates-v2 .updates-badge, .updates-v2 .updates-prerelease { display: inline-flex; flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; }
@@ -36,7 +36,7 @@
 .updates-v2 .updates-badge[data-type="update"] { background: var(--updates-note-bg); color: var(--updates-note-fg); }
 .updates-v2 .updates-badge[data-type="release"] { background: var(--updates-release-bg); color: var(--updates-release-fg); }
 .updates-v2 .updates-prerelease { background: var(--updates-soft); color: var(--updates-release-fg); }
-.updates-v2 .updates-row h3 { margin: 8px 0 0; font-size: 19px; font-weight: 600; line-height: 1.4; }
+.updates-v2 :is(.updates-row, .updates-placeholder) h3 { margin: 8px 0 0; font-size: 19px; font-weight: 600; line-height: 1.4; }
 .updates-v2 .updates-excerpt { margin: 4px 0 0; font-size: 15px; line-height: 1.7; color: var(--updates-muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .updates-v2 .updates-note { margin: 8px 0 0; font-size: 18px; font-weight: 500; line-height: 1.55; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .updates-v2 .updates-cover { flex: 0 0 140px; width: 140px; aspect-ratio: 16/10; overflow: hidden; border-radius: 10px; }
@@ -53,11 +53,14 @@
 .updates-v2 .updates-pagination p { margin: 0; font-size: 13px; }
 .updates-v2 .updates-pagination small { display: block; margin-top: 10px; font-size: 12px; }
 .updates-v2 .updates-notice { padding: 40px 16px; text-align: center; color: var(--updates-muted); font-size: 14px; }
-.updates-v2 .updates-skeleton { padding-top: 36px; }
-.updates-v2 .updates-skeleton > div { padding: 18px 20px; }
-.updates-v2 .updates-skeleton span { display: block; height: 16px; border-radius: 6px; background: var(--updates-soft); margin-bottom: 12px; }
-.updates-v2 .updates-skeleton span:first-child { width: 30%; }
-.updates-v2 .updates-skeleton span:last-child { width: 75%; }
+.updates-v2 .updates-skeleton { pointer-events: none; }
+.updates-skeleton span:not(.updates-cover) { display: block; height: 1lh; clip-path: inset(18% 0 round 5px); }
+.updates-skeleton .updates-month-heading span { width: 6em; }
+.updates-skeleton .updates-month-heading span:last-child { width: 3em; }
+.updates-skeleton .updates-meta span { width: 7em; }
+.updates-skeleton .updates-meta span:first-child { width: 44px; height: 24px; clip-path: inset(0 round 12px); }
+.updates-skeleton h3 span { width: 70%; }
+.updates-skeleton .updates-note span { width: 84%; }
 .updates-v2 .updates-back:focus-visible, .updates-v2 .updates-filters button:focus-visible, .updates-v2 .updates-row:focus-visible, .updates-v2 .updates-time-rail a:focus-visible, .updates-v2 .updates-pagination button:focus-visible, .updates-v2 .updates-notice button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 @media (hover: hover) {
   .updates-v2 .updates-row:hover { background: var(--updates-soft); }
@@ -72,7 +75,7 @@
   .updates-v2 .updates-heading p { margin-top: 8px; font-size: 14px; }
   .updates-v2 .updates-filter-scroll { margin-top: 20px; }
   .updates-v2 .updates-month-heading { padding: 0 12px; }
-  .updates-v2 .updates-row { padding: 14px 12px; gap: 16px; }
+  .updates-v2 :is(.updates-row, .updates-placeholder) { padding: 14px 12px; gap: 16px; }
   .updates-v2 .updates-row:has(.updates-badge[data-type="post"]) h3 { font-size: 17px; }
   .updates-v2 .updates-note { font-size: 17px; }
   .updates-v2 .updates-excerpt { font-size: 14px; }

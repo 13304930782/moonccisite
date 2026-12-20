@@ -54,7 +54,11 @@ function RouteLoader() {
   const { t } = useI18n();
   const {pathname} = useLocation();
   if (/^\/article\//.test(splitLocalePath(pathname).pathname)) return <SitePage detail className="article-route"><ArticleLoading /></SitePage>;
-  return <SitePage>{/^\/(login|register)$/.test(pathname) ? <section className="auth-route-skeleton" aria-label={t("m_bab32f18a4")}><ContentSkeleton/></section> : <ContentSkeleton />}</SitePage>;
+  const path = splitLocalePath(pathname).pathname;
+  if (path === '/articles' || path === '/updates') return <SitePage className="loading-list-page">
+    <ContentSkeleton kind={path.slice(1)} rows={5}/>
+  </SitePage>;
+  return <SitePage>{/^\/(login|register)$/.test(path) ? <section className="auth-route-skeleton" aria-label={t("m_bab32f18a4")}><ContentSkeleton kind="form"/></section> : <ContentSkeleton />}</SitePage>;
 }
 
 import { FestivalSlot } from './components/Festivals/Entry';

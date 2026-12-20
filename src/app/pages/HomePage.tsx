@@ -42,7 +42,7 @@ function HeroLink({ to, label, primary = false }: { to: string; label: string; p
 function LatestNote({ latest }: { latest: ReturnType<typeof useResource> }) {
   const { t , formatDate} = useI18n();
   const note = latest.data?.items?.[0];
-  return <ResourceState resource={latest}>
+  return <ResourceState resource={latest} loadingContent={<ContentSkeleton kind="note" />}>
     {note ? <>
       <p className="home-note-text">{note.excerpt}</p>
       <time className="muted home-note-date" dateTime={note.published_at}>{t("m_e87b95c9d9")} {formatDate(note.published_at)}</time>
@@ -70,7 +70,7 @@ export default function HomePage() {
         <section className="home-hero">
           <div className="hero-copy">
             <FestivalSlot name="home" />
-            <ResourceState resource={settings}>
+            <ResourceState resource={settings} loadingContent={<ContentSkeleton kind="hero" />}>
               <p className="eyebrow">
                 {heroText(hero.eyebrow, initialSiteSettings.hero.eyebrow) ?? t("m_5cd0f9f9f6")}
               </p>
@@ -98,10 +98,10 @@ export default function HomePage() {
           </div>
           <aside className="now-panel">
             <p className="eyebrow">{t("m_9f3961cb01")}</p>
-            <ResourceState resource={now}>
+            <ResourceState resource={now} loadingContent={<ContentSkeleton kind="note" />}>
               {now.data?.content?.trim() ? (
                 <>
-                  <Suspense fallback={<div className="content-skeleton" style={{ minHeight: 96 }} aria-label={t("m_cec505cc58")} />}><MarkdownContent content={now.data.content} /></Suspense>
+                  <Suspense fallback={<ContentSkeleton kind="summary" />}><MarkdownContent content={now.data.content} /></Suspense>
                   <time className="muted home-note-date" dateTime={now.data.updated_at || undefined}>
                      {t("m_7153f0918a")} {formatDate(now.data.updated_at)}
                   </time>
@@ -119,8 +119,8 @@ export default function HomePage() {
             <Link to="/updates" className="home-updates-link">
                {t("m_a06565298e")} </Link>
           </div>
-          <ResourceState resource={activity}>
-            <Suspense fallback={<ContentSkeleton />}>
+          <ResourceState resource={activity} loadingContent={<ContentSkeleton kind="feed" rows={6} />}>
+            <Suspense fallback={<ContentSkeleton kind="feed" rows={6} />}>
               <HomeActivityList items={visibleActivity} posts={posts.data || []} postsLoading={posts.loading && posts.data === null} />
             </Suspense>
             <div className="home-updates-more"><Link to="/updates" className="home-soft-button">{t("m_028f1b91ab")}</Link></div>
@@ -132,8 +132,8 @@ export default function HomePage() {
             <Link to="/articles" className="home-updates-link">
                {t("m_a8eaf5064f")} </Link>
           </div>
-          <ResourceState resource={posts}>
-            <Suspense fallback={<ContentSkeleton />}>
+          <ResourceState resource={posts} loadingContent={<ContentSkeleton kind="posts" rows={4} />}>
+            <Suspense fallback={<ContentSkeleton kind="posts" rows={4} />}>
               <HomePostList posts={posts.data || []} />
             </Suspense>
             {posts.data?.length === 0 && (
@@ -147,7 +147,7 @@ export default function HomePage() {
             <Link to="/projects" className="home-updates-link">
                {t("m_5f3a631ada")} </Link>
           </div>
-          <ResourceState resource={projects}>
+          <ResourceState resource={projects} loadingContent={<ContentSkeleton kind="project" />}>
             {projects.data?.items.length ? (
               <div className={`project-grid${projects.data.items.length === 1 ? ' project-grid--single' : ''}`}>
                 {projects.data.items.map((p: any) => (

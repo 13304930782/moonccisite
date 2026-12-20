@@ -96,11 +96,12 @@ export function useResource<T = any>(path: string, enabled = true) {
   }, [path, version, enabled]);
   return { cancel, errorStatus:enabled&&state.path===path?errorStatus:null, data: enabled ? (state.path === path ? state.data : snapshot) : null, error: enabled&&state.path===path ? error : '', loading: loading || state.path !== path, reload };
 }
-export function ContentSkeleton() {
-  const { t,locale } = useI18n();
-  return <div className="content-skeleton" role="status" aria-label={t("m_aaca7d941e")} aria-busy="true">
-    <span className="skeleton-line skeleton-heading" /><span className="skeleton-line" />
-    <span className="skeleton-line" /><span className="skeleton-block" />
+export function ContentSkeleton({rows=1, kind='text'}: {rows?:number; kind?:string}) {
+  const { t } = useI18n();
+  return <div className={`loading-shape loading-${kind}`} role="status" aria-label={t("m_aaca7d941e")} aria-busy="true">
+    {Array.from({length:rows},(_,i) => <div className="loading-row" aria-hidden="true" key={i}>
+      <span/><span/><span/><span/>
+    </div>)}
     <span className="sr-only">{t("m_2b1fde913d")}</span>
   </div>;
 }
@@ -123,8 +124,10 @@ export function ResourceState({
   }, [resource.loading, resource.data, location.pathname]);
   const pathname = splitLocalePath(location.pathname).pathname;
   const group=pathname.startsWith('/admin/')?'/admin':pathname.startsWith('/account/')?'/account/settings':pathname.startsWith('/projects/')?'/projects':pathname.startsWith('/updates/')?'/updates':pathname.startsWith('/series/')?'/series':'/articles';
-  if (resource.loading && resource.data === null && loadingContent) return <>{loadingContent}</>;
-  if (resource.loading && resource.data === null) return <div className="resource-loading"><div role="status" aria-label={t("m_aaca7d941e")}><span className="resource-loading-line" aria-hidden="true"/><span className="sr-only">{t("m_2b1fde913d")}</span></div>{resource.cancel && <button type="button" className="resource-cancel" onClick={resource.cancel}>{t("m_4740238092")}</button>}</div>;
+  if (resource.loading && resource.data === null) return <div className="resource-loading">
+    {loadingContent ?? <ContentSkeleton />}
+    {resource.cancel && <button type="button" className="resource-cancel" onClick={resource.cancel}>{t("m_4740238092")}</button>}
+  </div>;
   if (resource.error && resource.data === null)
     return (
       <div className="resource-notice" role="alert">
