@@ -42,6 +42,16 @@ function localizeMeta(meta,path,locale='zh-CN'){
   if(englishTitles[path])result.title=path==='/'?`${meta.siteName} · ${englishTitles[path]}`:`${englishTitles[path]} · ${meta.siteName}`;
   if(englishDescriptions[path])result.description=englishDescriptions[path];
  }
+ if(path==='/'){
+  if(/^mooncci\s*的博客$/.test(meta.siteName)){
+   result.title=locale==='en'?"mooncci's Blog | Software Development & Networking":'mooncci 的博客｜软件开发、网络与服务器实践';
+  }
+  if(meta.image===origin()+'/default-share.png'){
+   result.imageWidth=1200;
+   result.imageHeight=630;
+   result.imageAlt=locale==='en'?'mooncci — Notes on technology, life and building.':'mooncci 博客，记录技术、生活与创作。';
+  }
+ }
  if(titles[path] && meta.robots==='index, follow')result.alternates=alternateLinks(path);
  return result;
 }
@@ -61,10 +71,10 @@ function categoryMeta(category,brand={}){const m=baseMeta(`/category/${encodeURI
 function renderHtml(template,meta){
  // Keep a boundary so removing old metadata cannot join fragments into a new tag.
  const clean=template.replace(/<title[^>]*>[\s\S]*?<\/title>/gi,'\n').replace(/<meta\b(?=[^>]*(?:name=["'](?:description|robots|twitter:[^"']+)["']|property=["'](?:og:[^"']+|article:[^"']+)["']))[^>]*>/gi,'\n').replace(/<link\b(?=[^>]*rel=["'](?:canonical|alternate|icon|shortcut icon)["'])[^>]*>/gi,'\n').replace(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi,'\n');
- const tags=[`<title>${escape(meta.title)}</title>`,`<meta name="description" content="${escape(meta.description)}">`,`<meta name="robots" content="${escape(meta.robots)}">`,`<link rel="canonical" href="${escape(meta.canonical)}">`,...Object.entries({'og:title':meta.title,'og:description':meta.description,'og:url':meta.canonical,'og:image':meta.image,'og:type':meta.type,'og:locale':meta.locale==='en'?'en_US':'zh_CN','og:site_name':meta.siteName,'article:published_time':meta.published,'article:modified_time':meta.modified}).filter(([,v])=>v).map(([k,v])=>`<meta property="${k}" content="${escape(v)}">`)];
+ const tags=[`<title>${escape(meta.title)}</title>`,`<meta name="description" content="${escape(meta.description)}">`,`<meta name="robots" content="${escape(meta.robots)}">`,`<link rel="canonical" href="${escape(meta.canonical)}">`,...Object.entries({'og:title':meta.title,'og:description':meta.description,'og:url':meta.canonical,'og:image':meta.image,'og:image:width':meta.imageWidth,'og:image:height':meta.imageHeight,'og:image:alt':meta.imageAlt,'og:type':meta.type,'og:locale':meta.locale==='en'?'en_US':'zh_CN','og:site_name':meta.siteName,'article:published_time':meta.published,'article:modified_time':meta.modified}).filter(([,v])=>v).map(([k,v])=>`<meta property="${k}" content="${escape(v)}">`)];
  for(const alternate of meta.alternates||[])tags.push(`<link rel="alternate" hreflang="${escape(alternate.locale)}" href="${escape(alternate.href)}">`);
  if(meta.favicon)tags.push(`<link rel="icon" href="${escape(meta.favicon)}">`);
- for(const [key,value] of Object.entries({'twitter:card':'summary_large_image','twitter:title':meta.title,'twitter:description':meta.description,'twitter:image':meta.image})) tags.push(`<meta name="${key}" content="${escape(value)}">`);
+ for(const [key,value] of Object.entries({'twitter:card':'summary_large_image','twitter:title':meta.title,'twitter:description':meta.description,'twitter:image':meta.image,'twitter:image:alt':meta.imageAlt})) if(value) tags.push(`<meta name="${key}" content="${escape(value)}">`);
  if(meta.jsonLd)tags.push(`<script id="article-jsonld" type="application/ld+json">${JSON.stringify(meta.jsonLd).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026')}</script>`);
  return clean.replace(/<html\b[^>]*>/i,tag=>tag.replace(/\s+lang=["'][^"']*["']/i,'').replace(/>$/,` lang="${meta.locale==='en'?'en':'zh-CN'}">`)).replace('</head>',tags.join('\n')+'\n</head>');
 }

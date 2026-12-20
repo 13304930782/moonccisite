@@ -185,6 +185,7 @@ router.get('/', readLimiter, async (req, res) => {
   const { sql, params } = buildListQuery(req.query);
   const [rawRows] = await db.query(sql, params);
   const rows=await translations.publicPosts(db,rawRows,req.query.locale);
+  await require('../lib/articleImages').addCoverAlt(rows,db);
   if(req.query.format==='paged'){
     const countSql=sql.replace(/SELECT[\s\S]+?FROM posts p/,'SELECT COUNT(*) AS total FROM posts p').replace(/ORDER BY[\s\S]+$/,'');
     const [[count]]=await db.query(countSql,params.slice(0,-2));
@@ -209,6 +210,7 @@ router.get('/:id', async (req, res) => {
   try { image_dimensions = await require('../lib/articleImages').articleImageDimensions(rows[0], db); }
   catch (error) { console.warn('[posts/image-dimensions]', error.code || 'unavailable'); }
   const localized=await translations.publicPost(db,rows[0],req.query.locale);
+  if (localized.status === 'published') await require('../lib/articleImages').addCoverAlt([localized],db);
   res.json({ ...withCoverCrop({...localized,slug:displayArticleSlug(localized.slug)}), image_dimensions });
 });
 

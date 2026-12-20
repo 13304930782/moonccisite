@@ -63,6 +63,10 @@ function start(interior: boolean) {
 }
 import './controls.css';
 let greeted = '';
+function rememberGreeting(period: string) {
+  greeted = period;
+  try { localStorage.setItem('mooncci-christmas-greeting',period); } catch {}
+}
 function ChristmasCard({period, preview, disable}: {period:string; preview:boolean; disable:()=>void}) {
   const {t, locale} = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
@@ -70,14 +74,21 @@ function ChristmasCard({period, preview, disable}: {period:string; preview:boole
     const card = ref.current!;
     if (preview || !period || greeted === period || !card.closest('.home-v2')) return;
     try { if (localStorage.getItem('mooncci-christmas-greeting') === period) return; } catch {}
-    if (document.querySelector(':modal') || document.activeElement !== document.body) return;
-    card.showModal();
-    greeted = period;
-    try { localStorage.setItem('mooncci-christmas-greeting',period); } catch {}
+    function welcome(event: MouseEvent) {
+      const target = event.target;
+      if (greeted === period || !event.isTrusted || event.defaultPrevented || !(target instanceof Element) ||
+          !target.closest('.home-main') || target.closest('a,button,input,textarea,select,label,form,summary,[role="button"],[contenteditable]') ||
+          document.querySelector(':modal') || !window.getSelection()?.isCollapsed) return;
+      card.showModal();
+      rememberGreeting(period);
+      document.removeEventListener('click',welcome);
+    }
+    document.addEventListener('click',welcome);
+    return () => document.removeEventListener('click',welcome);
   },[period,preview]);
   const dates = period.split(' — ').map(day => day && new Date(day+'T00:00:00').toLocaleDateString(locale,{month:locale === 'en' ? 'short' : 'long',day:'numeric'})).join(locale === 'en' ? ' – ' : '至');
   return <>
-    <button className="christmas-link" aria-haspopup="dialog" onClick={() => ref.current?.showModal()}>{t('圣诞庆祝')}</button>
+    <button className="christmas-link" aria-haspopup="dialog" onClick={() => {ref.current?.showModal(); if (!preview && period) rememberGreeting(period);}}>{t('圣诞庆祝')}</button>
     <dialog ref={ref} className="christmas-card" aria-labelledby="christmas-wish">
       <form method="dialog">
         <h2 id="christmas-wish">{t('祝你圣诞快乐！')}</h2>

@@ -19,7 +19,7 @@ type Activity = {
   published_at: string;
   path: string;
 };
-type PostCover = { content_locale?: 'zh-CN' | 'en'; category_display_name?: string; tags_display?: string[]; id: number; slug?: string; cover_image?: string; cover_crop?: unknown };
+type PostCover = { content_locale?: 'zh-CN' | 'en'; category_display_name?: string; tags_display?: string[]; id: number; slug?: string; cover_image?: string; cover_alt?: string; cover_crop?: unknown };
 type HomePost = PostCover & { title: string; summary?: string; category?: string; tags?: string[]; updated_at?: string; published_at?: string; created_at?: string };
 
 function HomeThumbnail({ post }: { post?: PostCover | null }) {
@@ -28,7 +28,7 @@ function HomeThumbnail({ post }: { post?: PostCover | null }) {
   const frame = coverFrame(post?.cover_crop, 'card') || coverFrame(post?.cover_crop, 'detail');
   const position = frame ? `${frame.x * 100}% ${frame.y * 100}%` : '50% 30%';
   return <div className="home-activity-thumbnail">
-    <img {...responsiveImage(src, false, frame?.zoom ?? 1)} alt="" width={168} height={105} loading="lazy" decoding="async"
+    <img {...responsiveImage(src, false, frame?.zoom ?? 1)} alt={post?.cover_alt || ''} width={168} height={105} loading="lazy" decoding="async"
       style={{ objectPosition: position, transform: frame && frame.zoom !== 1 ? `scale(${frame.zoom})` : undefined, transformOrigin: position }} />
   </div>;
 }

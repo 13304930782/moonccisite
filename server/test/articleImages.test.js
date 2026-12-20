@@ -24,3 +24,14 @@ test('invalid sizes are omitted',async()=>{
     {query:async()=>[[{filename:'a.png',width:0,height:30},{filename:'a.png',width:Infinity,height:30}]]});
   assert.deepEqual(result,{});
 });
+
+test('cover descriptions use only active local media and skip duplicate or missing titles',async()=>{
+ const {addCoverAlt}=require('../src/lib/articleImages');
+ const posts=[{cover_image:'/api/uploads/p.webp'},{cover_image:'/api/uploads/p.webp',title:'snow'},{cover_image:'https://example.com/p.webp'},{cover_image:'/api/uploads/missing.jpg'}];
+ await addCoverAlt(posts,{query:async(sql,args)=>{
+  assert.match(sql,/status='active'/);
+  assert.deepEqual(args,[['p.webp','missing.jpg']]);
+  return [[{filename:'p.webp',alt_text:' snow '}]];
+ }});
+ assert.deepEqual(posts.map(p=>p.cover_alt),['snow',undefined,undefined,undefined]);
+});

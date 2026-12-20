@@ -47,3 +47,18 @@ test('activity filters and pagination have distinct metadata; public images rema
  for(const path of ['/api/uploads/photo.jpg','/api/uploads/photo.png','/api/uploads/photo.webp','/api/image-variants/180/photo.png'])assert.ok(crawlable(path),path);
  for(const path of ['/api/uploads/releases/PromptDock.dmg','/api/uploads/releases/cover.png','/api/uploads/manual.pdf','/api/uploads/unknown.bin','/api/auth/session'])assert.equal(crawlable(path),false,path);assert.match(robots,/Allow: \/api\/image-variants\/\n/);
 });
+
+test('home localized title and default share image metadata preserve custom branding',()=>{
+ for(const locale of ['zh-CN','en']){
+  const meta=seo.localizeMeta(seo.baseMeta('/',{site_title:'mooncci的博客'}),'/',locale);
+  assert.equal(meta.title,locale==='en'?"mooncci's Blog | Software Development & Networking":'mooncci 的博客｜软件开发、网络与服务器实践');
+  const html=seo.renderHtml('<html><head></head></html>',meta);
+  assert.match(html,/property="og:image:width" content="1200"/);
+  assert.match(html,/property="og:image:height" content="630"/);
+  assert.match(html,/property="og:image:alt" content="mooncci/);
+  assert.match(html,/name="twitter:image:alt" content="mooncci/);
+ }
+ const custom=seo.localizeMeta(seo.baseMeta('/',{site_title:'自定义',share_image_url:'/other.png'}),'/');
+ assert.equal(custom.title,'自定义');
+ assert.doesNotMatch(seo.renderHtml('<html><head></head></html>',custom),/image:(width|height|alt)/);
+});
