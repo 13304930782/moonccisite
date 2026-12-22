@@ -3,6 +3,28 @@ const translations=require('../lib/articleTranslations');
 const contentTranslations=require('../lib/contentTranslations');
 const {articlePath,decodeArticleReference,resolveArticle}=require('../lib/articleSlug');
 const fs=require('node:fs/promises');const path=require('node:path');const seo=require('../lib/seo');
+// Run outside the anonymous cache so neither scripts nor reporting policy
+// can leak from a cached primary homepage to another host or preview.
+function monitorPublicHome(req,res,next) {
+ if (req.originalUrl !== '/' || req.hostname !== 'moooncci.cn' ||
+     req.headers.authorization || req.headers['x-mooncci-preview'] || req.headers['x-mooncci-diagnostic']) return next();
+ const send = res.send;
+ res.send = function(body) {
+  if (res.statusCode === 200 && typeof body === 'string' && body.includes('</head>') &&
+      !body.includes('https://rjsperf.myalicdn.com/')) {
+   const sdk = 'https://rjsperf.myalicdn.com/sdk.js';
+   const header = 'Content-Security-Policy-Report-Only';
+   const policy = res.get(header);
+   if (policy) res.set(header, policy
+    .replace(/(^|;\s*)(script-src [^;]*)/, '$1$2 '+sdk)
+    .replace(/(^|;\s*)(connect-src [^;]*)/, '$1$2 https://rumbtc.myalicdn.com'));
+   body = body.replace('</head>', '<script defer fetchpriority="low" referrerpolicy="no-referrer" src="'+sdk+'"></script></head>');
+  }
+  return send.call(this,body);
+ };
+ next();
+}
+
 function createSeoRouter({db,renderDocument=documents.renderDocument,injectDocument=documents.injectDocument,loadResource=documents.loadPublicResource,readTemplate=()=>fs.readFile(process.env.SEO_HTML_TEMPLATE||'/www/wwwroot/mooncci.site/index.html','utf8')}={}){
  const router=require('../lib/asyncRouter')();
  // Includes document and sitemap routes outside the global /api limiter.
@@ -109,7 +131,7 @@ function createSeoRouter({db,renderDocument=documents.renderDocument,injectDocum
  router.get('*',(req,res,next)=>{
   if(req.path.startsWith('/api/')||req.path.startsWith('/assets/')||req.path.startsWith('/uploads/')||(!/^\/(?:en\/)?article\//.test(req.path)&&/\.[a-z0-9]+$/i.test(req.path)))return next('route');
   return limiter(req,res,next);
- },require('../lib/anonymousHomeCache').createAnonymousHomeCache(),async(req,res,next)=>{
+ },monitorPublicHome,require('../lib/anonymousHomeCache').createAnonymousHomeCache(),async(req,res,next)=>{
   const pathname=req.path.replace(/\/$/,'')||'/';
   const english=/^\/en(?:\/|$)/.test(pathname);
   let html;
