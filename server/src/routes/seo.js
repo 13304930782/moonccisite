@@ -12,7 +12,7 @@ function createSeoRouter({db,renderDocument=documents.renderDocument,injectDocum
   const [[row]]=await db.query("SELECT setting_value FROM site_settings WHERE setting_key='brand' LIMIT 1");let brand={};try{brand=JSON.parse(row?.setting_value||'{}');}catch{}
   if(locale==='en')brand=(await contentTranslations.localize(db,'site',{brand},locale,{id:'1'})).brand;
   if(pathname.startsWith('/article/')){const reference=decodeArticleReference(pathname.slice('/article/'.length));const post=reference?await resolveArticle(db,reference,{published:true}):null;if(post){let localized;try{localized=await translations.publicPost(db,post,locale,{strict:true});}catch(error){if(error.status!==404)throw error;return {status:404,meta:{...base(),title:'English translation unavailable',description:'This article has no published English translation.',robots:'noindex, nofollow',original:seo.origin()+articlePath(post)}};}const canonical=articlePath(post);return {status:200,meta:seo.articleMeta(localized,brand),redirect:pathname!==canonical?seo.localizedPath(canonical,locale):null};}return {status:404,meta:{...base(),title:locale==='en'?'Article not found':'文章不存在',description:locale==='en'?'This article does not exist or is not public.':'这篇文章不存在或未公开。',robots:'noindex, nofollow'}};}
-  if(/^\/updates\/[1-9]\d*$/.test(pathname)){const [[update]]=await db.query("SELECT id,content,image_url FROM updates WHERE id=? AND status='published'",[pathname.split('/').pop()]);if(update)return {status:200,meta:seo.updateMeta(await contentTranslations.localize(db,'update',update,locale,{strict:true}),brand)};return {status:404,meta:{...seo.baseMeta(pathname,brand),title:locale==='en'?'Update not found':'近况不存在',robots:'noindex, nofollow'}};}
+  if(/^\/updates\/[1-9]\d*$/.test(pathname)){const [[update]]=await db.query("SELECT id,content,image_url,DATE_FORMAT(published_at,'%Y-%m-%d') AS published_on FROM updates WHERE id=? AND status='published'",[pathname.split('/').pop()]);if(update)return {status:200,meta:seo.updateMeta(await contentTranslations.localize(db,'update',update,locale,{strict:true}),brand)};return {status:404,meta:{...seo.baseMeta(pathname,brand),title:locale==='en'?'Update not found':'近况不存在',robots:'noindex, nofollow'}};}
   if(/^\/projects\/[a-zA-Z0-9_-]+$/.test(pathname)){const [[project]]=await db.query("SELECT id,slug,name,summary,content,cover_image FROM projects WHERE slug=? AND status='published'",[pathname.split('/').pop()]);if(project)return {status:200,meta:seo.projectMeta(await contentTranslations.localize(db,'project',project,locale,{strict:true}),brand)};return {status:404,meta:{...seo.baseMeta(pathname,brand),title:locale==='en'?'Project not found':'作品不存在',robots:'noindex, nofollow'}};}
   if(pathname.startsWith('/category/')){let category;try{category=decodeURIComponent(pathname.slice('/category/'.length));}catch{}if(category&&category.length<=100&&!/[\/#?]/.test(category)){const [[row]]=await db.query("SELECT category FROM posts WHERE status='published' AND category=? LIMIT 1",[category]);if(row){const label=await contentTranslations.localize(db,'category',{name:row.category},locale,{id:row.category});let meta=seo.categoryMeta(row.category,brand);if(locale==='en')meta={...meta,title:`${label.name} · Category · ${meta.siteName}`,description:`Browse articles in ${label.name} on ${meta.siteName}.`};return {status:200,meta};}}return {status:404,meta:{...seo.baseMeta(pathname,brand),title:locale==='en'?'Category not found':'分类不存在',robots:'noindex, nofollow'}};}
   if(pathname==='/search')return {status:200,meta:{...base(),title:locale==='en'?'Search · mooncci':'搜索 · mooncci',description:locale==='en'?'Search published articles.':'搜索公开文章。',robots:'noindex, follow'}};
@@ -40,9 +40,15 @@ function createSeoRouter({db,renderDocument=documents.renderDocument,injectDocum
    let name;try{name=decodeURIComponent(pathname.split('/').pop());}catch{return notFound();}
    if(!name||name.length>100||/[\/#?]/.test(name))return notFound();
    if(pathname.startsWith('/tag/')) {
-    const [rows]=await db.query("SELECT tags FROM posts WHERE status='published' AND tags IS NOT NULL");
-    if(!rows.some(row=>{try{return (Array.isArray(row.tags)?row.tags:JSON.parse(row.tags||'[]')).includes(name);}catch{return false;}}))return notFound();
-    result.meta={...result.meta,title:`${name} · ${locale==='en'?'Tag':'标签'} · ${result.meta.siteName}`,description:locale==='en'?`Browse articles tagged ${name} on ${result.meta.siteName}.`: `浏览 ${result.meta.siteName} 中带有「${name}」标签的文章，阅读相关技术实践与经验记录。进入文章查看完整正文，或结合分类与归档继续查找感兴趣的内容。`,robots:'index, follow'};
+    const [rows]=await db.query("SELECT tags,title FROM posts WHERE status='published' AND tags IS NOT NULL ORDER BY published_at DESC,id DESC");
+    const matches=rows.filter(row=>{
+     try{
+      const tags=Array.isArray(row.tags)?row.tags:JSON.parse(row.tags||'[]');
+      return Array.isArray(tags)&&tags.includes(name);
+     }catch{return false;}
+    });
+    if(!matches.length)return notFound();
+    result.meta={...result.meta,title:`${name} · ${locale==='en'?'Tag':'标签'} · ${result.meta.siteName}`,description:seo.tagDescription(name,result.meta.siteName,matches,locale),robots:'index, follow'};
    } else {
     const [[series]]=await db.query("SELECT s.* FROM article_series s JOIN article_series_posts sp ON sp.series_id=s.id JOIN posts p ON p.id=sp.post_id AND p.status='published' WHERE s.slug=? LIMIT 1",[name]);
     if(!series)return notFound();

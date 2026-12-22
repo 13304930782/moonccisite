@@ -62,3 +62,47 @@ test('home localized title and default share image metadata preserve custom bran
  assert.equal(custom.title,'自定义');
  assert.doesNotMatch(seo.renderHtml('<html><head></head></html>',custom),/image:(width|height|alt)/);
 });
+
+test('short article metadata uses the body, keeps the author headline and never splits emoji',()=>{
+ const summary='这是一份技术配置说明。'.repeat(3);
+ const m=seo.articleMeta({id:9,title:'配置说明',category:'开发实践',summary,content:summary+'具体步骤如下。'});
+ assert.equal(m.title,'配置说明 · 开发实践 · mooncci');
+ assert.equal(m.jsonLd.headline,'配置说明');
+ assert.equal(m.description,summary+'具体步骤如下。');
+ assert.equal(m.jsonLd.description,m.description);
+ assert.equal(seo.contentDescription('','甲'.repeat(159)+'🌙尾'),'甲'.repeat(159)+'🌙');
+ assert.equal(seo.contentDescription('原文只有四字',''),'原文只有四字');
+});
+test('tag descriptions and short updates respect locale and published data',()=>{
+ const rows=[{title:'开发指南'},{title:'开发指南'},{title:'配置方法'}];
+ assert.match(seo.tagDescription('JS','blog',rows,'zh-CN'),/3 篇.*《开发指南》、《配置方法》/);
+ assert.doesNotMatch(seo.tagDescription('JS','blog',rows,'en'),/开发指南|配置方法/);
+ const update=seo.updateMeta({id:3,content:'上线了',published_on:'2026-12-12'});
+ assert.match(update.title,/上线了 · 博客近况/);
+ assert.match(update.description,/2026-12-12.*上线了/);
+ assert.equal(update.canonical,'https://moooncci.cn/updates/3');
+});
+test('article IDs and aliases redirect directly to the slug and tag metadata excludes unrelated titles',async t=>{
+ const db={query:async(sql)=>{
+  if(sql.includes('JOIN users'))return [[{id:18,title:'公开文章',slug:'example-guide',content:'正文'}]];
+  if(sql.includes('SELECT tags')){
+   assert.match(sql,/status='published'/);
+   return [[{tags:'["JS"]',title:'脚本实践'},{tags:'["CSS"]',title:'无关标题'},{tags:'"JS"',title:'错误格式'}]];
+  }
+  return [[]];
+ }};
+ const app=express();
+ app.use(createSeoRouter({db,readTemplate:async()=>'<html><head></head><body><div id="root"></div><script></script></body></html>'}));
+ const server=app.listen(0,'127.0.0.1');
+ await new Promise(r=>server.once('listening',r));
+ t.after(()=>new Promise(r=>server.close(r)));
+ const base='http://127.0.0.1:'+server.address().port;
+ for(const key of ['18','old-guide']){
+  const response=await fetch(base+'/article/'+key+'?ref=test',{redirect:'manual'});
+  assert.equal(response.status,301);
+  assert.equal(response.headers.get('location'),'/article/example-guide?ref=test');
+ }
+ const meta=await (await fetch(base+'/api/seo?path=/tag/JS')).json();
+ assert.match(meta.description,/1 篇.*脚本实践/);
+ assert.doesNotMatch(meta.description,/无关标题|错误格式/);
+});
