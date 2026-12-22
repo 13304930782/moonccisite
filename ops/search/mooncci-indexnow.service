@@ -1,0 +1,15 @@
+[Unit]
+Description=Submit changed mooncci public URLs to IndexNow
+After=network.target mooncci-pm2.service
+
+[Service]
+Type=oneshot
+Environment=MOONCCI_INDEXNOW_DYNAMIC=1
+ExecStart=/usr/bin/python3 -IB /opt/mooncci-indexnow/indexnow.py run
+TimeoutStartSec=240
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/mooncci-indexnow /var/lib/mooncci-indexnow-admin
+ProtectHome=true
+PrivateTmp=true

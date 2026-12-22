@@ -39,6 +39,7 @@ function alternateLinks(path,locales=['zh-CN','en']){return [...locales.map(loca
 function localizeMeta(meta,path,locale='zh-CN'){
  const result={...meta,locale,canonical:origin()+localizedPath(path,locale)};
  if(locale==='en'){
+  if(path==='/' && /^mooncci\s*的博客$/.test(meta.siteName))result.siteName="mooncci's Blog";
   if(englishTitles[path])result.title=path==='/'?`${meta.siteName} · ${englishTitles[path]}`:`${englishTitles[path]} · ${meta.siteName}`;
   if(englishDescriptions[path])result.description=englishDescriptions[path];
  }
@@ -107,25 +108,42 @@ function tagDescription(name,site,rows,locale){
  const hint='打开文章可阅读完整内容，也可以通过分类和归档查找同一主题的其他文章。';
  return Array.from(result+hint).length<=160?result+hint:clip(result);
 }
-function articleTitle(post,meta){
+function articleTitle(post,meta,date){
  const label=meta.locale==='en'?'Blog post':'博客文章';
  const context=Array.from(post.title||'').length<12?' · '+(meta.locale==='en'?label:plain(post.category)||label):'';
- return post.title+context+' · '+meta.siteName;
+ return post.title+context+(date&&context?' · '+date:'')+' · '+meta.siteName;
 }
 function baseMeta(path,brand={}){const name=String(brand.site_title||'mooncci');const publicDetail=/^\/(projects|updates|category|tag)\/[^/]+$/.test(path);return {title:path === '/' ? name : `${titles[path]||'页面'} · ${name}`,description:descriptions[path]||'记录文章、日常近况与作品进展。',canonical:origin()+path,siteName:name,image:imageUrl(brand.share_image_url),favicon:imageUrl(brand.favicon_url,origin(),''),type:'website',robots:titles[path]||publicDetail?'index, follow':'noindex, follow',jsonLd:null};}
 function iso(value){const d=new Date(value);return value&&Number.isFinite(d.getTime())?d.toISOString():undefined;}
-function articleMeta(post,brand={}){const path=require('./articleSlug').articlePath(post);const locale=post.content_locale||'zh-CN';const m=localizeMeta(baseMeta(path,brand),path,locale);m.alternates=alternateLinks(path,post.available_locales||['zh-CN']);const description=contentDescription(post.summary,post.content);const published=iso(post.published_at||post.created_at),modified=iso(post.updated_at||post.published_at||post.created_at);return {...m,title:articleTitle(post,m),description,image:imageUrl(post.cover_image||brand.share_image_url),type:'article',robots:'index, follow',published,modified,jsonLd:{'@context':'https://schema.org','@type':'BlogPosting',inLanguage:locale,headline:post.title,description,image:[imageUrl(post.cover_image||brand.share_image_url)],datePublished:published,dateModified:modified,author:{'@type':'Person',name:post.author_name||m.siteName},mainEntityOfPage:m.canonical,url:m.canonical}};}
+function shanghaiDate(value){
+ const published=iso(value);
+ return published?new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(published)):'';
+}
+function articleSnippet(post,meta){
+ const text=contentDescription(post.summary,post.content);
+ const date=shanghaiDate(post.published_at||post.created_at);
+ if(!date||!text||text.length>=25||meta.locale==='en')return {text,date:''};
+ const category=plain(post.category);
+ const author=plain(post.author_name)||meta.siteName;
+ const entry=category?`「${category}」分类下的短文`:'短文';
+ const excerpt=text===plain(post.title)?'':`。摘录自正文的内容为“${text}”`;
+ const modified=shanghaiDate(post.updated_at);
+ const revision=modified&&modified>date?`，最后更新于 ${modified}`:'';
+ return {date,text:clip(`《${plain(post.title)}》是 ${author} 于 ${date} 发布在 ${meta.siteName} 的${entry}${revision}${excerpt}。`)};
+}
+function articleMeta(post,brand={}){const path=require('./articleSlug').articlePath(post);const locale=post.content_locale||'zh-CN';const m=localizeMeta(baseMeta(path,brand),path,locale);m.alternates=alternateLinks(path,post.available_locales||['zh-CN']);const {text:description,date}=articleSnippet(post,m);const published=iso(post.published_at||post.created_at),modified=iso(post.updated_at||post.published_at||post.created_at);return {...m,title:articleTitle(post,m,date),description,image:imageUrl(post.cover_image||brand.share_image_url),type:'article',robots:'index, follow',published,modified,jsonLd:{'@context':'https://schema.org','@type':'BlogPosting',inLanguage:locale,headline:post.title,description,image:[imageUrl(post.cover_image||brand.share_image_url)],datePublished:published,dateModified:modified,author:{'@type':'Person',name:post.author_name||m.siteName},mainEntityOfPage:m.canonical,url:m.canonical}};}
 function updateMeta(update,brand={}){const path=`/updates/${update.id}`;const m=localizeMeta(baseMeta(path,brand),path,update.content_locale);m.alternates=alternateLinks(path,update.available_locales||['zh-CN']);const text=clip(plain(update.content));
  const label=m.locale==='en'?'Blog update':'博客近况';
  const heading=clip(text,48);
  // Updates are stored in UTC. Use the same calendar day as the public detail page.
- const published=iso(update.published_utc);
- const date=published?new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(published)):'';
+ const date=shanghaiDate(update.published_utc);
  const credit=m.locale==='en'?
   (date?`Update from ${m.siteName} on ${date}`:`Update from ${m.siteName}`):
   (date?`${m.siteName} 于 ${date} 发布的近况`:`${m.siteName} 的近况`);
- const description=text.length>=65?text:clip([credit,text].filter(Boolean).join(m.locale==='en'?'. ':'。'));
- const title=[heading,heading.length<18?label:'',m.siteName].filter(Boolean).join(' · ');
+ const short=date&&text.length<18;
+ const context=short?(m.locale==='en'?'Browse the updates timeline for more notes, articles and project releases.':'在近况时间线中可按日期浏览其他日常记录、文章和作品版本更新。'):'';
+ const description=text.length>=65?text:clip([credit,text,context].filter(Boolean).join(m.locale==='en'?'. ':'。'));
+ const title=[heading,heading.length<18?label:'',short?date:'',m.siteName].filter(Boolean).join(' · ');
  return {...m,title,description,image:imageUrl(update.image_url||brand.share_image_url),robots:'index, follow'};}
 function projectMeta(project,brand={}){const path=`/projects/${encodeURIComponent(project.slug)}`;const m=localizeMeta(baseMeta(path,brand),path,project.content_locale);m.alternates=alternateLinks(path,project.available_locales||['zh-CN']);return {...m,title:`${project.name} · ${m.siteName}`,description:contentDescription(project.summary,project.content,{project:true}),image:imageUrl(project.cover_image||brand.share_image_url),robots:'index, follow'};}
 function categoryMeta(category,brand={}){const m=baseMeta(`/category/${encodeURIComponent(category)}`,brand);return {...m,title:`${category} · 分类 · ${m.siteName}`,description:`阅读 ${m.siteName} 的「${category}」分类文章与实践记录，浏览这一方向的相关主题、经验和项目介绍。进入文章查看完整正文，或通过标签和归档继续查找感兴趣的内容。`,robots:'index, follow'};}

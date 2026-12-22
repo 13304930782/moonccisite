@@ -329,6 +329,21 @@ class BoundaryTest(unittest.TestCase):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 index.public_url(url)
 
+    def test_live_xml_rejects_private_and_failed_responses(self):
+        with patch.dict(index.os.environ, MOONCCI_INDEXNOW_DYNAMIC='1'), patch.object(index, 'VALIDATOR', Path(__file__).with_name('refresh-sitemap.py')), patch.object(index.urllib.request, 'build_opener') as factory:
+            response = factory.return_value.open.return_value.__enter__.return_value
+            response.code = 200
+            response.read.return_value = xml([('/en/updates', None)])
+            self.assertEqual(index.fresh_sitemap(), {BASE + '/en/updates': None})
+            self.assertEqual(factory.return_value.open.call_args[0][0].full_url, 'http://127.0.0.1:3001/sitemap.xml')
+            response.read.return_value = xml([('/admin', None)])
+            with self.assertRaises(ValueError):
+                index.fresh_sitemap()
+            response.code = 503
+            response.read.return_value = xml([('/', None)])
+            with self.assertRaises(ValueError):
+                index.fresh_sitemap()
+
     def test_existing_xml_validator_and_real_dates(self):
         with patch.object(index, 'VALIDATOR', Path(__file__).with_name('refresh-sitemap.py')):
             rows = index.snapshot(xml([('/', None), ('/article/18', '2026-10-01T00:00:00.000Z')]))

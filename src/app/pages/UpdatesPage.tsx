@@ -7,6 +7,7 @@ import { PageHeading, SitePage, useResource, type PageData } from '../components
 import { SiteBack } from '../components/SiteBack';
 import { useSiteSettings } from '../context/SiteSettingsContext';
 import { useLocale } from '../context/LocaleContext';
+import { activityPostResource } from '../lib/articleUrl';
 import { localeResource } from '../lib/locale';
 import { readSnapshot, writeSnapshot, snapshotGeneration, subscribeSnapshotInvalidation } from '../lib/publicSnapshots';
 import { publicRead } from '../lib/publicRead';
@@ -241,7 +242,7 @@ function UpdatesFeed({ type, page, onMore, onFirst }: { type: string; page: numb
 
 function UpdateRow({ item }: { item: UpdateActivity }) {
   const { t } = useI18n();
-  const article = useResource<{ aside?: string; cover_image?: string; cover_crop?: unknown }>(`/posts/${item.id}`, item.type === 'post' && !item.cover_image);
+  const article = useResource<{ aside?: string; cover_image?: string; cover_crop?: unknown }>(activityPostResource(item), item.type === 'post' && !item.cover_image);
   const post = item.cover_image ? item : article.data;
   const src = safeImageSrc(post?.cover_image);
   const frame = coverFrame(post?.cover_crop, 'card') || coverFrame(post?.cover_crop, 'detail');

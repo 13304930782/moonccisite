@@ -2,6 +2,7 @@ import { plainActivityText } from '../components/home/activityText';
 
 export type UpdateActivity = {
   activity_id: string;
+  content_locale?: 'zh-CN' | 'en';
   id: number;
   type: 'post' | 'update' | 'release';
   title?: string;
