@@ -50,3 +50,9 @@ test('does not double-load monitoring if already in the template',async t=>{
  assert.match(body,/auto\.js/);
  assert.doesNotMatch(body,/sdk\.js/);
 });
+
+test('a reference to the provider in page text does not suppress monitoring', async t=>{
+ const get=await fixture(t,'<title>About https://rjsperf.myalicdn.com/auto.js</title>');
+ const {body}=await get();
+ assert.match(body,/<script defer [^>]+sdk\.js/);
+});

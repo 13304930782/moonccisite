@@ -11,7 +11,7 @@ function monitorPublicHome(req,res,next) {
  const send = res.send;
  res.send = function(body) {
   if (res.statusCode === 200 && typeof body === 'string' && body.includes('</head>') &&
-      !body.includes('https://rjsperf.myalicdn.com/')) {
+      !/<script\b[^>]*\ssrc=["']https:\/\/rjsperf\.myalicdn\.com\/(?:sdk|auto)\.js["']/i.test(body)) {
    const sdk = 'https://rjsperf.myalicdn.com/sdk.js';
    const header = 'Content-Security-Policy-Report-Only';
    const policy = res.get(header);
