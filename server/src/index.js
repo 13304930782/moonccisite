@@ -36,6 +36,8 @@ app.use(helmet({
       objectSrc: ["'none'"],
       baseUri: ["'self'"],
       frameAncestors: ["'self'"],
+      // Browsers ignore this directive in Report-Only policies.
+      upgradeInsecureRequests: null,
     },
     reportOnly: true,
   },

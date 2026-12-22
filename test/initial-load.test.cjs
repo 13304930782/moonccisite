@@ -14,7 +14,10 @@ test('background loading waits for load without a fixed grace period, and cancel
 });
 test('responsive images only transform local raster uploads',()=>{
  const {responsiveImage}=load('src/app/lib/responsiveImage.ts');
- assert.match(responsiveImage('/api/uploads/a.webp').srcSet,/540w/);
+ const card = responsiveImage('/api/uploads/a.webp');
+ assert.match(card.srcSet,/224\/a.webp 224w, .*300\/a.webp 300w/);
+ assert.match(card.srcSet,/540w/);
+ assert.doesNotMatch(responsiveImage('/api/uploads/a.webp',true).srcSet,/224w|300w/);
  assert.equal(responsiveImage('/api/uploads/a.webp',true).sizes,'26px');
  for(const src of ['https://other.test/a.webp','/api/uploads/a.svg','/api/uploads/a.gif','/api/uploads/../a.webp'])assert.deepEqual(responsiveImage(src),{src});
 });

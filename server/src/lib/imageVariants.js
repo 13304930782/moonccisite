@@ -8,7 +8,7 @@ module.exports = function imageVariants(uploadDir) {
   let bytes = 0;
   return async (req, res) => {
     const width = Number(req.params.width), name = req.params.name;
-    if (![48, 96, 144, 180, 360, 540].includes(width) || !/^[\w.-]+\.(png|jpe?g|webp)$/i.test(name)) return res.sendStatus(404);
+    if (![48, 96, 144, 180, 224, 300, 360, 540].includes(width) || !/^[\w.-]+\.(png|jpe?g|webp)$/i.test(name)) return res.sendStatus(404);
     try {
       const root = await fs.realpath(uploadDir);
       const candidate = path.resolve(root, name);
@@ -22,7 +22,7 @@ module.exports = function imageVariants(uploadDir) {
       if (!data) {
         if (!pending.has(key)) {
           if (pending.size >= 2) return res.redirect(302, `/api/uploads/${encodeURIComponent(name)}`);
-          const work = sharp(file, { limitInputPixels: 40000000 }).rotate().resize({ width, withoutEnlargement: true }).webp({ quality: 80 }).toBuffer().then(buffer => {
+          const work = sharp(file, { limitInputPixels: 40000000 }).rotate().resize({ width, withoutEnlargement: true }).webp({ quality: width >= 180 ? 72 : 80 }).toBuffer().then(buffer => {
             while (cache.size && bytes + buffer.length > 16 * 1024 * 1024) {
               const oldest = cache.keys().next().value;
               bytes -= cache.get(oldest).length; cache.delete(oldest);
@@ -34,7 +34,11 @@ module.exports = function imageVariants(uploadDir) {
         }
         data = await pending.get(key);
       } else { cache.delete(key); cache.set(key, data); }
-      res.set('Cache-Control', 'public, max-age=3600').type('webp').send(data);
+      // Uploads use a timestamp and random suffix. Keep editable aliases short-lived.
+      // Recompression can reuse a URL, so allow revalidation and avoid immutable.
+      const generated = /^\d{13}-(?:[a-f0-9]{12,13}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})\./i.test(name);
+      const policy = generated ? 'public, max-age=604800, s-maxage=3600' : 'public, max-age=3600';
+      res.set('Cache-Control', policy).type('webp').send(data);
     } catch (error) {
       if (error.code === 'ENOENT') return res.sendStatus(404);
       res.redirect(302, `/api/uploads/${encodeURIComponent(name)}`);
