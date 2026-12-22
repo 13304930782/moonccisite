@@ -103,7 +103,9 @@ function articleMeta(post,brand={}){const path=require('./articleSlug').articleP
 function updateMeta(update,brand={}){const path=`/updates/${update.id}`;const m=localizeMeta(baseMeta(path,brand),path,update.content_locale);m.alternates=alternateLinks(path,update.available_locales||['zh-CN']);const text=clip(plain(update.content));
  const label=m.locale==='en'?'Blog update':'博客近况';
  const heading=clip(text,48);
- const date=update.published_on;
+ // Updates are stored in UTC. Use the same calendar day as the public detail page.
+ const published=iso(update.published_utc);
+ const date=published?new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(published)):'';
  const credit=m.locale==='en'?
   (date?`Update from ${m.siteName} on ${date}`:`Update from ${m.siteName}`):
   (date?`${m.siteName} 于 ${date} 发布的近况`:`${m.siteName} 的近况`);
@@ -120,7 +122,7 @@ function renderHtml(template,meta){
  if(meta.favicon)tags.push(`<link rel="icon" href="${escape(meta.favicon)}">`);
  for(const [key,value] of Object.entries({'twitter:card':'summary_large_image','twitter:title':meta.title,'twitter:description':meta.description,'twitter:image':meta.image,'twitter:image:alt':meta.imageAlt})) if(value) tags.push(`<meta name="${key}" content="${escape(value)}">`);
  if(meta.jsonLd)tags.push(`<script id="article-jsonld" type="application/ld+json">${JSON.stringify(meta.jsonLd).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026')}</script>`);
- return clean.replace(/<html\b[^>]*>/i,tag=>tag.replace(/\s+lang=["'][^"']*["']/i,'').replace(/>$/,` lang="${meta.locale==='en'?'en':'zh-CN'}">`)).replace('</head>',tags.join('\n')+'\n</head>');
+ return clean.replace(/<html\b[^>]*>/i,tag=>tag.replace(/\s+lang=["'][^"']*["']/i,'').replace(/>$/,` lang="${meta.locale==='en'?'en':'zh-CN'}">`)).replace('</head>',()=>tags.join('\n')+'\n</head>');
 }
 function sitemap(rows){return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+rows.map(r=>`<url><loc>${escape(origin()+r.path)}</loc>${iso(r.updated_at)?`<lastmod>${iso(r.updated_at)}</lastmod>`:''}</url>`).join('')+'</urlset>';}
 module.exports={tagDescription,escape,plain,origin,baseMeta,articleMeta,updateMeta,projectMeta,categoryMeta,renderHtml,sitemap,titles,contentDescription,localizeMeta,localizedPath,alternateLinks};

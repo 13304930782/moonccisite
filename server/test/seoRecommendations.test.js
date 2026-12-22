@@ -77,7 +77,7 @@ test('tag descriptions and short updates respect locale and published data',()=>
  const rows=[{title:'开发指南'},{title:'开发指南'},{title:'配置方法'}];
  assert.match(seo.tagDescription('JS','blog',rows,'zh-CN'),/3 篇.*《开发指南》、《配置方法》/);
  assert.doesNotMatch(seo.tagDescription('JS','blog',rows,'en'),/开发指南|配置方法/);
- const update=seo.updateMeta({id:3,content:'上线了',published_on:'2026-12-12'});
+ const update=seo.updateMeta({id:3,content:'上线了',published_utc:'2026-12-11T16:00:00Z'});
  assert.match(update.title,/上线了 · 博客近况/);
  assert.match(update.description,/2026-12-12.*上线了/);
  assert.equal(update.canonical,'https://moooncci.cn/updates/3');
@@ -105,4 +105,14 @@ test('article IDs and aliases redirect directly to the slug and tag metadata exc
  const meta=await (await fetch(base+'/api/seo?path=/tag/JS')).json();
  assert.match(meta.description,/1 篇.*脚本实践/);
  assert.doesNotMatch(meta.description,/无关标题|错误格式/);
+});
+
+test('update dates use the public Shanghai calendar and metadata preserves literal dollar signs',()=>{
+ const update={id:4,content:'更新',published_utc:'2026-12-11T15:59:59Z'};
+ assert.match(seo.updateMeta(update).description,/2026-12-11/);
+ assert.match(seo.updateMeta({...update,published_utc:'2026-12-11T16:00:00Z',content_locale:'en',content:'Published'}).description,/2026-12-12/);
+ assert.equal(seo.updateMeta({id:5,content:'无日期'}).description,'mooncci 的近况。无日期');
+ const meta=seo.articleMeta({id:1,title:'配置',content:'价格标记 $$ 示例'});
+ const html=seo.renderHtml('<html><head></head><body></body></html>',meta);
+ assert.ok(html.includes('name="description" content="价格标记 $$ 示例"'));
 });
