@@ -45,7 +45,7 @@ function LatestNote({ latest }: { latest: ReturnType<typeof useResource> }) {
   return <ResourceState resource={latest} loadingContent={<ContentSkeleton kind="note" />}>
     {note ? <>
       <p className="home-note-text">{locale === 'en' && note.content_locale !== 'en'
-        ? 'The latest personal update is in Chinese. Follow the link below to read the original, or browse the articles for English translations.'
+        ? t("m_11b08839af")
         : note.excerpt}</p>
       <time className="muted home-note-date" dateTime={note.published_at}>{t("m_e87b95c9d9")} {formatDate(note.published_at)}</time>
       <div className="hero-note-actions"><Link className="home-note-link" to={safeRoutePath(note.path)}>{t("m_7573ae2998")}</Link></div>
