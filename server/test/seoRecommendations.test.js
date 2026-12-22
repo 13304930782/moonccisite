@@ -126,3 +126,17 @@ test('article descriptions end before lists and prefer full sentences to partial
  assert.equal(seo.contentDescription('',sentence+'乙'.repeat(95)),sentence);
  assert.equal(seo.contentDescription('首段','首段\n\n第二段提供补充。'),'首段 第二段提供补充。');
 });
+
+test('brief entries include real dates without rewriting article headlines or duplicating the text',()=>{
+ const post={id:13,title:'个人随笔',content:'个人随笔',summary:'个人随笔',category:'建站',author_name:'Author',published_at:'2026-05-20T18:00:00Z',updated_at:'2026-06-20T02:00:00Z'};
+ const meta=seo.articleMeta(post);
+ assert.match(meta.title,/个人随笔 · 建站 · 2026-05-21/);
+ assert.equal(meta.jsonLd.headline,post.title);
+ assert.match(meta.description,/Author.*2026-05-21.*建站.*2026-06-20/);
+ assert.equal(meta.description.split(post.title).length,2);
+ assert.equal(meta.description,meta.jsonLd.description);
+ const note=seo.updateMeta({id:3,content:'测试',published_utc:'2026-09-09T03:00:00Z'});
+ assert.match(note.title,/2026-09-09/);
+ assert.match(note.description,/测试.*时间线/);
+ assert.equal(seo.localizeMeta(seo.baseMeta('/',{site_title:'mooncci的博客'}),'/','en').siteName,"mooncci's Blog");
+});

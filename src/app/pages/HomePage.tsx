@@ -40,11 +40,13 @@ function HeroLink({ to, label, primary = false }: { to: string; label: string; p
   );
 }
 function LatestNote({ latest }: { latest: ReturnType<typeof useResource> }) {
-  const { t , formatDate} = useI18n();
+  const { t, formatDate, locale } = useI18n();
   const note = latest.data?.items?.[0];
   return <ResourceState resource={latest} loadingContent={<ContentSkeleton kind="note" />}>
     {note ? <>
-      <p className="home-note-text">{note.excerpt}</p>
+      <p className="home-note-text">{locale === 'en' && note.content_locale !== 'en'
+        ? 'The latest personal update is in Chinese. Follow the link below to read the original, or browse the articles for English translations.'
+        : note.excerpt}</p>
       <time className="muted home-note-date" dateTime={note.published_at}>{t("m_e87b95c9d9")} {formatDate(note.published_at)}</time>
       <div className="hero-note-actions"><Link className="home-note-link" to={safeRoutePath(note.path)}>{t("m_7573ae2998")}</Link></div>
     </> : <StatusNotice>{t("m_9cb8e1eb1b")}</StatusNotice>}

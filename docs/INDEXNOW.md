@@ -52,3 +52,9 @@ API 原子独占创建 `requests/<sha256(url)>.json`，最多 100 个文件，�
 脱敏 status 使用原子替换，包括 version/checkedAt/origin/endpoint/lastRun/lastValidSitemapAt/pendingCount/pendingUrls/blocked/nextRetryAt/receipts/requests。pendingUrls 最多 100 条，仅含 url/kind，pendingCount 保留总数。checkedAt 和 nextRetryAt 为 ISO UTC（无退避为 null），消费者超过 15 分钟必须显示过期；lastRun.ok=false 表示最近任务失败。导出失败保留旧文件，后台不能把旧文件当成最新成功。密钥和原始私有状态不导出。
 
 本次发布还需同步审查 `/opt/mooncci-sitemap/refresh-sitemap.py` 的新域名校验（仓库 scripts/refresh-sitemap.py）；独立 IndexNow 包不包含该共享脚本。物理 frontend/extension 路径保留 mooncci.site，实际 vhost 使用 moooncci.cn.conf。既有生产状态已迁移到新域名；旧域名 state 不自动删除或批量改写，遇到时停止并人工审查。
+
+## 使用动态站点地图的生产环境
+
+主站由 Express 直接提供站点地图时，使用 ops/search/mooncci-indexnow.service 和 scripts/mooncci-indexnow.timer。动态单元设置 MOONCCI_INDEXNOW_DYNAMIC=1，通过固定的本机地址读取 /sitemap.xml，禁用代理和跳转，保留 scripts/refresh-sitemap.py 的验证逻辑。校验器安装在 /opt/mooncci-sitemap/refresh-sitemap.py。无需安装静态刷新服务。静态站点沿用原单元和安装流程。
+
+启用前确认现有根路径验证文件能通过 HTTPS 返回相同内容，在服务器内复用此文件初始化独立的私有 key。检查首批回执、待提交数量及再运行一次的结果，确认无重复推送后启用定时器。回退时先停用定时器并等待当前任务结束，保留密钥、待处理请求和提交历史。

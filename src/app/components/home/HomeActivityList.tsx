@@ -1,5 +1,5 @@
 import { useI18n } from '../../i18n';
-import { articlePath } from '../../lib/articleUrl';
+import { articlePath, activityPostResource } from '../../lib/articleUrl';
 
 import {Link} from '../LocaleLink';
 import { formatDate, labels, useResource } from '../ContentUI';
@@ -37,7 +37,7 @@ function HomeActivityRow({ item, posts, postsLoading }: { item: Activity; posts:
   const { t, locale , formatDate} = useI18n();
   const cached = item.type === 'post' ? posts.find(post => String(post.id) === String(item.id)) : undefined;
   // Activity has no cover fields. Reuse the homepage posts before requesting a missing article.
-  const article = useResource<PostCover>(`/posts/${item.id}`, item.type === 'post' && !cached && !postsLoading);
+  const article = useResource<PostCover>(activityPostResource(item), item.type === 'post' && !cached && !postsLoading);
   const post = cached || article.data;
   const text = homeActivityText(item);
   const titleId = `home-activity-${item.activity_id}-title`;
@@ -49,8 +49,9 @@ function HomeActivityRow({ item, posts, postsLoading }: { item: Activity; posts:
         {item.type === 'release' && <span>{t("m_0a1ad2d284")}</span>}
       </div>
       <h3 className="home-activity-title" id={titleId} lang={item.content_locale || 'zh-CN'}>{text.title}</h3>
-      {locale==='en' && item.content_locale!=='en' && <small>{t("m_11b08839af")}</small>}
-      {text.excerpt && <p className="home-activity-excerpt">{text.excerpt}</p>}
+      {locale === 'en' && item.content_locale !== 'en'
+        ? <small>{t("m_11b08839af")}</small>
+        : text.excerpt && <p className="home-activity-excerpt">{text.excerpt}</p>}
     </div>
     {item.type === 'post' && <HomeThumbnail post={post} />}
   </Link>;
@@ -75,8 +76,9 @@ export function HomePostList({ posts }: { posts: HomePost[] }) {
         <div className="home-activity-copy">
           <div className="home-activity-meta">{post.category_display_name || post.category || (Array.isArray(post.tags) && post.tags.slice(0, 3).join(' / ')) || t("m_7d5a89f6b1")}</div>
           <h3 className="home-activity-title" id={titleId} lang={post.content_locale || 'zh-CN'}>{text.title}</h3>
-          {locale==='en' && post.content_locale!=='en' && <small>{t("m_11b08839af")}</small>}
-          {text.excerpt && <p className="home-activity-excerpt">{text.excerpt}</p>}
+          {locale === 'en' && post.content_locale !== 'en'
+            ? <small>{t("m_11b08839af")}</small>
+            : text.excerpt && <p className="home-activity-excerpt">{text.excerpt}</p>}
           <time className="home-post-date" dateTime={date || undefined}>{t("m_7153f0918a")} {formatDate(date)}</time>
         </div>
         <HomeThumbnail post={post} />

@@ -56,3 +56,32 @@ const fallbackDom=JSDOM.fragment(fallback.html);
 assert.equal(fallbackDom.querySelector('.blog-card')?.closest('a')?.getAttribute('href'),'/article/shared-post');
 assert.equal(fallbackDom.querySelector('.blog-card h3')?.getAttribute('lang'),'zh-CN');
 console.log('Bilingual SSR passed: English and Chinese bodies without JS, same post identity, isolated locale resource keys, strict missing document, localized list links.');
+
+const activityRequests = new Set();
+async function mixedFeed(path) {
+ const url=new URL(path,'http://local');
+ const rows=[chinese,{...english,id:8,slug:'translated'}];
+ if(url.pathname==='/activity')return {total:2,page:1,pageSize:12,items:rows.map(row=>({
+  ...row,type:'post',activity_id:'post-'+row.id,excerpt:row.summary,
+  path:(row.content_locale==='en'?'/en':'')+'/article/'+row.slug
+ }))};
+ if(url.pathname==='/posts')return rows;
+ if(url.pathname==='/projects')return {items:[],total:0,page:1,pageSize:12};
+ if(/^\/posts\/[78]$/.test(url.pathname)){
+  activityRequests.add(path);
+  const row=rows.find(r=>r.id===Number(url.pathname.split('/').pop()));
+  if(url.searchParams.get('locale')!==row.content_locale)throw Object.assign(Error('No translation'),{status:404});
+  return row;
+ }
+ return load(path);
+}
+const feed=await renderDocument('/en/updates',mixedFeed);
+assert.deepEqual([...activityRequests].sort(),['/posts/7?locale=zh-CN','/posts/8?locale=en']);
+assert.equal(Object.keys(feed.data.errors||{}).length,0);
+assert.match(feed.html,/href="\/article\/shared-post"/);
+assert.match(feed.html,/href="\/en\/article\/translated"/);
+const home=JSDOM.fragment((await renderDocument('/en',mixedFeed)).html);
+assert.match(home.querySelector('main').textContent,/English summary/);
+assert.doesNotMatch(home.querySelector('main').textContent,/中文简介/);
+assert.ok(home.querySelector('a[href="/article/shared-post"]'));
+console.log('Mixed-language activity and homepage passed.');

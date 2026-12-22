@@ -103,6 +103,14 @@ def snapshot(data):
 
 
 def fresh_sitemap():
+    # Dynamic origins expose the published-only XML directly. Do not follow
+    # redirects or fall back to a stale snapshot if the API is unavailable.
+    if os.environ.get('MOONCCI_INDEXNOW_DYNAMIC') == '1':
+        req = urllib.request.Request('http://127.0.0.1:3001/sitemap.xml')
+        with urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect).open(req, timeout=15) as response:
+            if response.code != 200:
+                raise ValueError('Sitemap API unavailable')
+            return snapshot(response.read(10 * 1024 * 1024 + 1))
     # Unchanged XML retains its mtime; freshness comes from the existing refresher's success.
     raw = subprocess.check_output(['systemctl', 'show', 'mooncci-sitemap.service',
                                   '-p', 'Result', '-p', 'ExecMainStatus',
