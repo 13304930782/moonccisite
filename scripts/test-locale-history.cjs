@@ -3,7 +3,7 @@ const {chromium,webkit}=require('playwright');
 const source=`import React,{useState} from 'react';import {createRoot} from 'react-dom/client';
 import {createBrowserRouter,RouterProvider,useLocation,Link} from 'react-router-dom';
 import {LocaleProvider,useLocale} from './src/app/context/LocaleContext';
-function Probe(){const language=useLocale(),location=useLocation();const [value,setValue]=useState('');return <><output id="ui">{language.uiLocale}</output><output id="content">{language.contentLocale}</output><output id="path">{location.pathname}</output><input aria-label="draft" value={value} onChange={e=>setValue(e.target.value)}/><button onClick={()=>language.setLocale('en')}>English</button><button onClick={()=>language.setLocale('zh-CN')}>Chinese</button><button onClick={()=>language.setLocale('system')}>System</button><Link to="/article/a">A</Link><Link to="/article/b?search=preserve#heading">B</Link><Link to="/article/missing">Missing</Link><Link to="/admin/users">Admin</Link><a href={window.externalOrigin}>Outside</a></>}
+function Probe(){const language=useLocale(),location=useLocation();const [value,setValue]=useState('');return <><output id="ready">{String(language.ready)}</output><output id="ui">{language.uiLocale}</output><output id="content">{language.contentLocale}</output><output id="path">{location.pathname}</output><input aria-label="draft" value={value} onChange={e=>setValue(e.target.value)}/><button onClick={()=>language.setLocale('en')}>English</button><button onClick={()=>language.setLocale('zh-CN')}>Chinese</button><button onClick={()=>language.setLocale('system')}>System</button><Link to="/article/a">A</Link><Link to="/article/b?search=preserve#heading">B</Link><Link to="/article/missing">Missing</Link><Link to="/admin/users">Admin</Link><a href={window.externalOrigin}>Outside</a></>}
 createRoot(document.getElementById('root')).render(<RouterProvider router={createBrowserRouter([{path:'*',element:<LocaleProvider><Probe/></LocaleProvider>}])}/>);`;
 (async()=>{
  const build=await require('esbuild').build({stdin:{contents:source,loader:'tsx',resolveDir:process.cwd()},bundle:true,write:false,format:'iife',define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'isolated-services',setup(b){
@@ -38,6 +38,21 @@ createRoot(document.getElementById('root')).render(<RouterProvider router={creat
   await page.evaluate(()=>{localStorage.setItem('mooncci:language',JSON.stringify({preference:'en',version:Date.now()+10000}));window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));});await check('/en/article/a');
   records.push({engine:name,case:'simulated BFCache pageshow re-reads newer preference',pass:true});
   assert.deepEqual(errors,[]);await context.close();
+  for(const [browserLocale,entry,expected] of [['en-US','/','zh-CN'],['zh-CN','/en','en']]){
+    const fresh=await browser.newContext({locale:browserLocale});
+    const home=await fresh.newPage();
+    await home.goto(origin+entry);
+    await home.waitForFunction(()=>document.querySelector('#ready')?.textContent==='true');
+    assert.equal(new URL(home.url()).pathname,entry);
+    assert.equal(await home.locator('#ui').textContent(),expected);
+    assert.equal(await home.locator('#content').textContent(),expected);
+    await home.getByRole('button',{name:'English',exact:true}).click();
+    await home.waitForURL(origin+'/en');
+    await home.goto(origin+'/');
+    await home.waitForURL(origin+'/en');
+    await fresh.close();
+    records.push({engine:name,case:'First home retains '+entry+' and saved English choice works',pass:true});
+  }
   const auto=await browser.newContext({locale:'en-US'}),automatic=await auto.newPage();await automatic.goto(origin+'/article/a');await automatic.waitForFunction(()=>document.querySelector('#ui')?.textContent==='en');assert.equal(new URL(automatic.url()).pathname,'/article/a','initial explicit share retains Chinese content');await automatic.getByText('B',{exact:true}).click();await automatic.waitForURL(origin+'/en/article/b?search=preserve');await automatic.goBack({waitUntil:'commit'});await automatic.waitForURL(origin+'/en/article/a');await automatic.goForward({waitUntil:'commit'});await automatic.waitForURL(origin+'/en/article/b?search=preserve');records.push({engine:name,case:'system English with no stored choice: explicit initial Chinese share, then Back/Forward use English',pass:true});await auto.close();
   const blocked=await browser.newContext({locale:'zh-TW'});await blocked.addInitScript(()=>{Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Blocked','SecurityError')}});Object.defineProperty(window,'sessionStorage',{get(){throw new DOMException('Blocked','SecurityError')}})});const memory=await blocked.newPage();await memory.goto(origin+'/article/a');await memory.getByText('B',{exact:true}).click();await memory.getByRole('button',{name:'English',exact:true}).click();await memory.waitForURL(origin+'/en/article/b?search=preserve');await memory.evaluate(()=>{for(const title of ['Chinese','English','Chinese','English'])Array.from(document.querySelectorAll('button')).find(el=>el.textContent===title).click()});await memory.waitForFunction(()=>document.querySelector('#ui')?.textContent==='en');await memory.goBack({waitUntil:'commit'});await memory.waitForURL(origin+'/en/article/a');records.push({engine:name,case:'blocked storage and rapid toggles preserve latest in-memory choice on Back',pass:true});await blocked.close();
 

@@ -76,9 +76,11 @@ export function LocaleProvider({children}: {children: ReactNode}) {
     const restored = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'back_forward';
     effective.current = restored && session && (!stored || session.version > stored.version) ? session : stored;
     const selected = effective.current?.preference || 'system';
-    const locale = selected === 'system' ? browserLanguage() : selected;
-    // Explicit shared links retain their content; only the neutral home entry auto-selects a URL.
-    void applyLocale(locale,restored || location.pathname === '/',restored);
+    // Both home URLs are public, self-canonical language variants. Keep SSR
+    // content stable on first entry unless the visitor explicitly picked a preference.
+    const firstHome = !restored && !effective.current && (location.pathname === '/' || location.pathname === '/en');
+    const locale = firstHome ? contentLocale : selected === 'system' ? browserLanguage() : selected;
+    void applyLocale(locale,restored || (!firstHome && location.pathname === '/'),restored);
     const initialSelection=selection.current;
     void Promise.resolve(hydration).then(() => { if(initialSelection===selection.current) startTransition(() => setPreference(selected)); });
   },[applyLocale,hydration]);
