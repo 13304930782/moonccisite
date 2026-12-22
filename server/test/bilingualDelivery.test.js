@@ -44,7 +44,7 @@ test('SEO endpoint rejects untranslated English article without exposing source 
 
 test('article documents and SEO endpoint preserve language-specific metadata and published alternates',async t=>{
  const {createSeoRouter}=require('../src/routes/seo');
- const original={id:1,slug:'hello',title:'中文标题',summary:'这里是足够长的中文文章简介，用于验证搜索结果摘要优先采用文章提供的简介内容。',content:'中文正文回退内容',status:'published'};
+ const original={id:1,slug:'hello',title:'中文标题',summary:'这里是足够长的中文文章简介，用于验证搜索结果摘要优先采用文章提供的简介内容。简介已经完整介绍了文章的主要内容，因此不应追加正文，也不应混入另一种语言的内容。',content:'中文正文回退内容',status:'published'};
  const english={post_id:1,title:'English title',summary:'This published English summary is long enough to be used as the page description.',content:'English fallback body',published_at:'2026-01-01'};
  let translated=true;
  const db={query:async sql=>{
@@ -61,7 +61,7 @@ test('article documents and SEO endpoint preserve language-specific metadata and
  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));t.after(()=>new Promise(r=>server.close(r)));
  const origin=`http://127.0.0.1:${server.address().port}`;
  for(const [path,title,summary,canonical] of [
-  ['/article/hello','中文标题',original.summary,'/article/hello'],
+  ['/article/hello','中文标题 · 博客文章',original.summary,'/article/hello'],
   ['/en/article/hello','English title',english.summary,'/en/article/hello'],
  ]){
   const response=await fetch(origin+path);assert.equal(response.status,200);const html=await response.text();
@@ -70,7 +70,8 @@ test('article documents and SEO endpoint preserve language-specific metadata and
   assert.ok(html.includes(`rel="canonical" href="${seo.origin()+canonical}"`));assert.ok(html.includes('hreflang="zh-CN"'));assert.ok(html.includes('hreflang="en"'));assert.doesNotMatch(html,/noindex/);
   assert.equal((html.match(/hreflang="zh-CN"/g)||[]).length,1);assert.equal((html.match(/hreflang="en"/g)||[]).length,1);
   const api=await fetch(origin+'/api/seo?path='+encodeURIComponent(path)+'&locale=en');const meta=await api.json();
-  assert.equal(meta.title,title+' · mooncci');assert.equal(meta.description,summary);assert.equal(meta.canonical,seo.origin()+canonical);assert.equal(meta.robots,'index, follow');
+  assert.equal(meta.title,title+' · mooncci');assert.equal(meta.description,summary);
+  assert.equal(meta.jsonLd['@graph'][0].headline,path.startsWith('/en/')?english.title:original.title);assert.equal(meta.canonical,seo.origin()+canonical);assert.equal(meta.robots,'index, follow');
  }
  translated=false;
  const chinese=await fetch(origin+'/article/hello');const chineseHtml=await chinese.text();assert.equal(chinese.status,200);assert.doesNotMatch(chineseHtml,/hreflang="en"/);assert.doesNotMatch(chineseHtml,/noindex/);
