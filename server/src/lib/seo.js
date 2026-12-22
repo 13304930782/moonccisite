@@ -28,7 +28,7 @@ const englishDescriptions={
  '/projects':'Explore tools, experiments and projects built by mooncci. Read project introductions and follow their releases.',
  '/updates':'Follow recent articles, personal updates and project releases from mooncci, or subscribe through RSS.',
  '/tags':'Explore articles by topic and find practical notes related to your interests.',
- '/categories':'Browse technology articles by category and discover related guides, projects and practical notes.',
+ '/categories':'Browse mooncci’s technical articles by category. Choose a subject to find practical guides, project notes and related posts in the archive.',
  '/rss':'Subscribe to new articles, personal updates and project releases with your preferred RSS reader.',
  '/series':'Read related articles in a series and follow a topic through its connected guides and practical notes.',
  '/early-access':'Learn about PromptDock and its early access programme, review the details and apply to try it.',
@@ -56,17 +56,78 @@ function localizeMeta(meta,path,locale='zh-CN'){
  return result;
 }
 // Prefer real content over padding a short summary with generic SEO text.
-function contentDescription(summary,content){
- const lead=plain(summary),body=plain(content);
- if(Array.from(lead).length>=25||!body)return Array.from(lead).slice(0,160).join('');
- if(!lead||body.startsWith(lead))return body.slice(0,160);
- return `${lead} ${body}`.slice(0,160);
+function clip(text,limit=160){
+ let result='';
+ for(const char of text){
+  if(limit--<=0)break;
+  result+=char;
+ }
+ return result.trimEnd();
+}
+function contentDescription(summary,content,{project=false}={}){
+ const minLength=project?25:65;
+ const lead=plain(summary);
+ if(Array.from(clip(lead,minLength)).length>=minLength)return clip(lead);
+ const body=plain(content);
+ if(!body||lead.includes(body))return clip(lead);
+ const prefix=!lead||clip(body).includes(lead)?'':lead+' ';
+ const combined=prefix+body;
+ const preview=clip(combined);
+ // Prefer a complete paragraph to cutting into the next heading or list.
+ if(!project){
+  const intro=plain(String(content||'').slice(0,2048).split(/\n\s*\n|\n(?=\s*(?:\d+\.|[-*+]|#{1,6})\s)/,1)[0]);
+  const paragraph=prefix+intro;
+  if(intro&&preview.startsWith(paragraph)&&Array.from(paragraph).length>=minLength){
+   return paragraph.replace(/：$/u,'。').replace(/:$/u,'.');
+  }
+  if(preview.length<combined.length){
+   const sentence=preview.match(/^(.{65,}[。！？!?]|.{65,}\.(?=\s))/u);
+   if(sentence)return sentence[1];
+  }
+ }
+ return preview;
+}
+function tagDescription(name,site,rows,locale){
+ if(locale==='en')return clip(`Explore posts tagged “${name}” on ${site}. Browse the article list and follow related topics through the blog’s categories and archive.`);
+ const titles=[];
+ for(const row of rows){
+  const title=plain(row.title);
+  if(title&&!titles.includes(title))titles.push(title);
+  if(titles.length===3)break;
+ }
+ const intro=`${site} 收录了 ${rows.length} 篇带有「${name}」标签的文章。`;
+ let result=intro;
+ for(const title of titles){
+  const short=clip(title,40);
+  const next=result+(result===intro?'相关文章包括':'、')+'《'+short+(short===title?'':'…')+'》';
+  if(Array.from(next).length>=160)break;
+  result=next;
+ }
+ if(result!==intro)result+='。';
+ const hint='打开文章可阅读完整内容，也可以通过分类和归档查找同一主题的其他文章。';
+ return Array.from(result+hint).length<=160?result+hint:clip(result);
+}
+function articleTitle(post,meta){
+ const label=meta.locale==='en'?'Blog post':'博客文章';
+ const context=Array.from(post.title||'').length<12?' · '+(meta.locale==='en'?label:plain(post.category)||label):'';
+ return post.title+context+' · '+meta.siteName;
 }
 function baseMeta(path,brand={}){const name=String(brand.site_title||'mooncci');const publicDetail=/^\/(projects|updates|category|tag)\/[^/]+$/.test(path);return {title:path === '/' ? name : `${titles[path]||'页面'} · ${name}`,description:descriptions[path]||'记录文章、日常近况与作品进展。',canonical:origin()+path,siteName:name,image:imageUrl(brand.share_image_url),favicon:imageUrl(brand.favicon_url,origin(),''),type:'website',robots:titles[path]||publicDetail?'index, follow':'noindex, follow',jsonLd:null};}
 function iso(value){const d=new Date(value);return value&&Number.isFinite(d.getTime())?d.toISOString():undefined;}
-function articleMeta(post,brand={}){const path=require('./articleSlug').articlePath(post);const locale=post.content_locale||'zh-CN';const m=localizeMeta(baseMeta(path,brand),path,locale);m.alternates=alternateLinks(path,post.available_locales||['zh-CN']);const published=iso(post.published_at||post.created_at),modified=iso(post.updated_at||post.published_at||post.created_at);return {...m,title:`${post.title} · ${m.siteName}`,description:contentDescription(post.summary,post.content),image:imageUrl(post.cover_image||brand.share_image_url),type:'article',robots:'index, follow',published,modified,jsonLd:{'@context':'https://schema.org','@type':'BlogPosting',inLanguage:locale,headline:post.title,description:contentDescription(post.summary,post.content),image:[imageUrl(post.cover_image||brand.share_image_url)],datePublished:published,dateModified:modified,author:{'@type':'Person',name:post.author_name||m.siteName},mainEntityOfPage:m.canonical,url:m.canonical}};}
-function updateMeta(update,brand={}){const path=`/updates/${update.id}`;const m=localizeMeta(baseMeta(path,brand),path,update.content_locale);m.alternates=alternateLinks(path,update.available_locales||['zh-CN']);const description=plain(update.content).slice(0,160);return {...m,title:`${description.slice(0,48)||'近况'} · ${m.siteName}`,description:description||'mooncci 的近况。',image:imageUrl(update.image_url||brand.share_image_url),robots:'index, follow'};}
-function projectMeta(project,brand={}){const path=`/projects/${encodeURIComponent(project.slug)}`;const m=localizeMeta(baseMeta(path,brand),path,project.content_locale);m.alternates=alternateLinks(path,project.available_locales||['zh-CN']);return {...m,title:`${project.name} · ${m.siteName}`,description:contentDescription(project.summary,project.content),image:imageUrl(project.cover_image||brand.share_image_url),robots:'index, follow'};}
+function articleMeta(post,brand={}){const path=require('./articleSlug').articlePath(post);const locale=post.content_locale||'zh-CN';const m=localizeMeta(baseMeta(path,brand),path,locale);m.alternates=alternateLinks(path,post.available_locales||['zh-CN']);const description=contentDescription(post.summary,post.content);const published=iso(post.published_at||post.created_at),modified=iso(post.updated_at||post.published_at||post.created_at);return {...m,title:articleTitle(post,m),description,image:imageUrl(post.cover_image||brand.share_image_url),type:'article',robots:'index, follow',published,modified,jsonLd:{'@context':'https://schema.org','@type':'BlogPosting',inLanguage:locale,headline:post.title,description,image:[imageUrl(post.cover_image||brand.share_image_url)],datePublished:published,dateModified:modified,author:{'@type':'Person',name:post.author_name||m.siteName},mainEntityOfPage:m.canonical,url:m.canonical}};}
+function updateMeta(update,brand={}){const path=`/updates/${update.id}`;const m=localizeMeta(baseMeta(path,brand),path,update.content_locale);m.alternates=alternateLinks(path,update.available_locales||['zh-CN']);const text=clip(plain(update.content));
+ const label=m.locale==='en'?'Blog update':'博客近况';
+ const heading=clip(text,48);
+ // Updates are stored in UTC. Use the same calendar day as the public detail page.
+ const published=iso(update.published_utc);
+ const date=published?new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(published)):'';
+ const credit=m.locale==='en'?
+  (date?`Update from ${m.siteName} on ${date}`:`Update from ${m.siteName}`):
+  (date?`${m.siteName} 于 ${date} 发布的近况`:`${m.siteName} 的近况`);
+ const description=text.length>=65?text:clip([credit,text].filter(Boolean).join(m.locale==='en'?'. ':'。'));
+ const title=[heading,heading.length<18?label:'',m.siteName].filter(Boolean).join(' · ');
+ return {...m,title,description,image:imageUrl(update.image_url||brand.share_image_url),robots:'index, follow'};}
+function projectMeta(project,brand={}){const path=`/projects/${encodeURIComponent(project.slug)}`;const m=localizeMeta(baseMeta(path,brand),path,project.content_locale);m.alternates=alternateLinks(path,project.available_locales||['zh-CN']);return {...m,title:`${project.name} · ${m.siteName}`,description:contentDescription(project.summary,project.content,{project:true}),image:imageUrl(project.cover_image||brand.share_image_url),robots:'index, follow'};}
 function categoryMeta(category,brand={}){const m=baseMeta(`/category/${encodeURIComponent(category)}`,brand);return {...m,title:`${category} · 分类 · ${m.siteName}`,description:`阅读 ${m.siteName} 的「${category}」分类文章与实践记录，浏览这一方向的相关主题、经验和项目介绍。进入文章查看完整正文，或通过标签和归档继续查找感兴趣的内容。`,robots:'index, follow'};}
 function renderHtml(template,meta){
  // Keep a boundary so removing old metadata cannot join fragments into a new tag.
@@ -76,7 +137,7 @@ function renderHtml(template,meta){
  if(meta.favicon)tags.push(`<link rel="icon" href="${escape(meta.favicon)}">`);
  for(const [key,value] of Object.entries({'twitter:card':'summary_large_image','twitter:title':meta.title,'twitter:description':meta.description,'twitter:image':meta.image,'twitter:image:alt':meta.imageAlt})) if(value) tags.push(`<meta name="${key}" content="${escape(value)}">`);
  if(meta.jsonLd)tags.push(`<script id="article-jsonld" type="application/ld+json">${JSON.stringify(meta.jsonLd).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026')}</script>`);
- return clean.replace(/<html\b[^>]*>/i,tag=>tag.replace(/\s+lang=["'][^"']*["']/i,'').replace(/>$/,` lang="${meta.locale==='en'?'en':'zh-CN'}">`)).replace('</head>',tags.join('\n')+'\n</head>');
+ return clean.replace(/<html\b[^>]*>/i,tag=>tag.replace(/\s+lang=["'][^"']*["']/i,'').replace(/>$/,` lang="${meta.locale==='en'?'en':'zh-CN'}">`)).replace('</head>',()=>tags.join('\n')+'\n</head>');
 }
 function sitemap(rows){return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+rows.map(r=>`<url><loc>${escape(origin()+r.path)}</loc>${iso(r.updated_at)?`<lastmod>${iso(r.updated_at)}</lastmod>`:''}</url>`).join('')+'</urlset>';}
-module.exports={escape,plain,origin,baseMeta,articleMeta,updateMeta,projectMeta,categoryMeta,renderHtml,sitemap,titles,contentDescription,localizeMeta,localizedPath,alternateLinks};
+module.exports={tagDescription,escape,plain,origin,baseMeta,articleMeta,updateMeta,projectMeta,categoryMeta,renderHtml,sitemap,titles,contentDescription,localizeMeta,localizedPath,alternateLinks};
