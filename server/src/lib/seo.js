@@ -64,13 +64,28 @@ function clip(text,limit=160){
  }
  return result.trimEnd();
 }
-function contentDescription(summary,content,minLength=65){
+function contentDescription(summary,content,{project=false}={}){
+ const minLength=project?25:65;
  const lead=plain(summary);
  if(Array.from(clip(lead,minLength)).length>=minLength)return clip(lead);
  const body=plain(content);
  if(!body||lead.includes(body))return clip(lead);
- if(!lead||clip(body).includes(lead))return clip(body);
- return clip(lead+' '+body);
+ const prefix=!lead||clip(body).includes(lead)?'':lead+' ';
+ const combined=prefix+body;
+ const preview=clip(combined);
+ // Prefer a complete paragraph to cutting into the next heading or list.
+ if(!project){
+  const intro=plain(String(content||'').slice(0,2048).split(/\n\s*\n|\n(?=\s*(?:\d+\.|[-*+]|#{1,6})\s)/,1)[0]);
+  const paragraph=prefix+intro;
+  if(intro&&preview.startsWith(paragraph)&&Array.from(paragraph).length>=minLength){
+   return paragraph.replace(/：$/u,'。').replace(/:$/u,'.');
+  }
+  if(preview.length<combined.length){
+   const sentence=preview.match(/^(.{65,}[。！？!?]|.{65,}\.(?=\s))/u);
+   if(sentence)return sentence[1];
+  }
+ }
+ return preview;
 }
 function tagDescription(name,site,rows,locale){
  if(locale==='en')return clip(`Explore posts tagged “${name}” on ${site}. Browse the article list and follow related topics through the blog’s categories and archive.`);
@@ -112,7 +127,7 @@ function updateMeta(update,brand={}){const path=`/updates/${update.id}`;const m=
  const description=text.length>=65?text:clip([credit,text].filter(Boolean).join(m.locale==='en'?'. ':'。'));
  const title=[heading,heading.length<18?label:'',m.siteName].filter(Boolean).join(' · ');
  return {...m,title,description,image:imageUrl(update.image_url||brand.share_image_url),robots:'index, follow'};}
-function projectMeta(project,brand={}){const path=`/projects/${encodeURIComponent(project.slug)}`;const m=localizeMeta(baseMeta(path,brand),path,project.content_locale);m.alternates=alternateLinks(path,project.available_locales||['zh-CN']);return {...m,title:`${project.name} · ${m.siteName}`,description:contentDescription(project.summary,project.content,25),image:imageUrl(project.cover_image||brand.share_image_url),robots:'index, follow'};}
+function projectMeta(project,brand={}){const path=`/projects/${encodeURIComponent(project.slug)}`;const m=localizeMeta(baseMeta(path,brand),path,project.content_locale);m.alternates=alternateLinks(path,project.available_locales||['zh-CN']);return {...m,title:`${project.name} · ${m.siteName}`,description:contentDescription(project.summary,project.content,{project:true}),image:imageUrl(project.cover_image||brand.share_image_url),robots:'index, follow'};}
 function categoryMeta(category,brand={}){const m=baseMeta(`/category/${encodeURIComponent(category)}`,brand);return {...m,title:`${category} · 分类 · ${m.siteName}`,description:`阅读 ${m.siteName} 的「${category}」分类文章与实践记录，浏览这一方向的相关主题、经验和项目介绍。进入文章查看完整正文，或通过标签和归档继续查找感兴趣的内容。`,robots:'index, follow'};}
 function renderHtml(template,meta){
  // Keep a boundary so removing old metadata cannot join fragments into a new tag.

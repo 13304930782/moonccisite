@@ -18,16 +18,17 @@ test('public landing pages have distinct informative metadata and canonical URLs
  for(const m of metas){assert.ok(m.description.length>=60);assert.ok(m.description.length<=160);assert.equal(new URL(m.canonical).origin,'https://moooncci.cn');}
 });
 test('short summaries use real body text without duplicating leading text',()=>{
- const body='这是正文中详细的部署步骤。'.repeat(15);
- assert.equal(seo.contentDescription('简短摘要',body),('简短摘要 '+body).slice(0,160));
- assert.equal(seo.contentDescription('这是正文',body),body.slice(0,160));
- assert.equal(seo.contentDescription('',body),body.slice(0,160));
+ const sentence='这是正文中详细的部署步骤。';
+ const body=sentence.repeat(15);
+ assert.equal(seo.contentDescription('简短摘要',body),'简短摘要 '+sentence.repeat(11));
+ assert.equal(seo.contentDescription('这是正文',body),sentence.repeat(12));
+ assert.equal(seo.contentDescription('',body),sentence.repeat(12));
  assert.equal(seo.contentDescription('真实短内容',''),'真实短内容');
  const summary='完整且真实的文章摘要。'.repeat(12);
  assert.equal(seo.contentDescription(summary,body),summary.slice(0,160));
  const m=seo.articleMeta({id:1,title:'部署实践',summary:'简短摘要',content:body});
  assert.equal(m.description,m.jsonLd.description);
- assert.equal(seo.projectMeta({slug:'demo',name:'Demo',summary:'简短摘要',content:body}).description,m.description);
+ assert.equal(seo.projectMeta({slug:'demo',name:'Demo',summary:'简短摘要',content:body}).description,('简短摘要 '+body).slice(0,160));
 });
 test('activity filters and pagination have distinct metadata; public images remain crawlable',async t=>{
  const app=express();app.use(createSeoRouter({db:{query:async()=>[[{setting_value:'{"site_title":"mooncci"}'}]]},loadResource:async()=>({total:36,pageSize:12})}));
@@ -115,4 +116,13 @@ test('update dates use the public Shanghai calendar and metadata preserves liter
  const meta=seo.articleMeta({id:1,title:'配置',content:'价格标记 $$ 示例'});
  const html=seo.renderHtml('<html><head></head><body></body></html>',meta);
  assert.ok(html.includes('name="description" content="价格标记 $$ 示例"'));
+});
+
+test('article descriptions end before lists and prefer full sentences to partial text',()=>{
+ const lead='这篇文章介绍了使用新版本时需要了解的基础知识。';
+ const intro='在开始配置之前，需要先确认当前版本与各项设置，避免覆盖现有内容。接下来分为以下几个步骤：';
+ assert.equal(seo.contentDescription(lead,intro+'\n\n1. 第一步\n2. 第二步'),lead+' '+intro.slice(0,-1)+'。');
+ const sentence='甲'.repeat(80)+'。';
+ assert.equal(seo.contentDescription('',sentence+'乙'.repeat(95)),sentence);
+ assert.equal(seo.contentDescription('首段','首段\n\n第二段提供补充。'),'首段 第二段提供补充。');
 });
